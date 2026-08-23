@@ -32,8 +32,8 @@ Planning status:
 - `13c-persona-aware-offline-dialog-and-proactive-behavior` is accepted and closed (`Spec/Build/Acceptance Gates passed`).
 - `13d-online-reflection-and-runtime-sync` is accepted and closed (`Spec/Build/Acceptance Gates passed`).
 - `14a-deliberate-roam-policy-and-monitor-avoidance` is accepted and closed (`Spec/Build/Acceptance Gates` passed on `2026-03-08`).
-- `14ab-active-window-avoidance` is active in `specifying` (`Spec Gate` passed on `2026-03-08`; `Build/Acceptance` not started).
-- `14b-event-driven-watch-behavior` remains queued and now inherits explicit playful-watch handoff from `14ab` (edge inspect -> media watch behaviors); queued draft lives in `docs/plan/14b-event-driven-watch-behavior.md`.
+- `14ab-active-window-avoidance` is accepted and closed (all gates passed `2026-03-09`).
+- `14b-event-driven-watch-behavior` is the active deliverable in `specifying` (activated `2026-08-22`), with explicit playful-watch handoff from `14ab` (edge inspect -> media watch behaviors); spec lives in `docs/plan/14b-event-driven-watch-behavior.md`.
 - Families `13` through `15` now use one cohesive execution sequence (`12c` through `15c`) with locked control-model decisions for family `14`.
 - All future work follows the post-v1 workflow in [`00-development-workflow.md`](./00-development-workflow.md).
 
@@ -50,7 +50,7 @@ Planning status:
 | `11` | Observability / Setup / Provenance | Make the current OpenClaw, model, memory, and fallback setup visible and understandable inside the app. | `11a`/`11b`/`11c`/`11d` accepted and closed |
 | `12` | Conversation / Bridge | Make pet chat feel like real OpenClaw conversation, not narrow status/introspection. | `12a`/`12b`/`12c`/`12d`/`12e` accepted and closed |
 | `13` | Memory / Persona Continuity | Make online and offline feel like the same pet with recall and stable personality. | `13a`/`13b`/`13c`/`13d` accepted and closed |
-| `14` | Embodiment / Autonomy | Make the pet move and react more deliberately, unobtrusively, and believably. | `14ab` active in `specifying`; `14b` queued next |
+| `14` | Embodiment / Autonomy | Make the pet move and react more deliberately, unobtrusively, and believably. | `14b` active in `specifying`; `14c`-`15c` remain rough queued |
 | `15` | Extension Showcase | Prove the extension system with a real add-on and a polished end-to-end flow. | Rough only |
 
 ## Cohesive Post-12b Execution Sequence (`12c`-`15c`)

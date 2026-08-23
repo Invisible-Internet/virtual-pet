@@ -33,16 +33,16 @@ Historical v1 deliverables keep their original wording and remain archived histo
   - operator-visible demo passes and evidence is logged
 
 ## Current Deliverable
-- Current Deliverable: `none`
-- Workflow State: `idle`
-- Current Status: `accepted`
+- Current Deliverable: `14b-event-driven-watch-behavior`
+- Workflow State: `specifying`
+- Current Status: `specifying`
 - Last Completed Deliverable: `14ab-active-window-avoidance`
-- Next Detailed Target: `14b-event-driven-watch-behavior`
+- Next Detailed Target: `14c-touch-and-gaze-reactions` (roadmap sequence; rough only)
 - Next Queued Target: `none`
 - Current Gate State:
-  - `Spec Gate`: `not_started` (next deliverable not active yet)
-  - `Build Gate`: `not_started` (next deliverable not active yet)
-  - `Acceptance Gate`: `not_started` (next deliverable not active yet)
+  - `Spec Gate`: `not_started` (artifacts drafted in deliverable; operator review pending)
+  - `Build Gate`: `not_started`
+  - `Acceptance Gate`: `not_started`
 
 ## Post-v1 Family Rough-In
 Locked family order:
@@ -68,7 +68,7 @@ Planning state:
 - `13d-online-reflection-and-runtime-sync` is accepted and closed (`Spec/Build/Acceptance Gates passed`; Acceptance on `2026-03-08`).
 - `14a-deliberate-roam-policy-and-monitor-avoidance` is accepted and closed (`Spec/Build/Acceptance Gates` passed on `2026-03-08`).
 - `14ab-active-window-avoidance` is accepted and closed (`Spec Gate` passed on `2026-03-08`; `Build Gate` passed on `2026-03-09`; `Acceptance Gate` passed on `2026-03-09`).
-- `14b-event-driven-watch-behavior` now has a queued planning draft in `docs/plan/14b-event-driven-watch-behavior.md` (not active; `Spec Gate` not started).
+- `14b-event-driven-watch-behavior` is the active deliverable in `specifying` (activated `2026-08-22` after green post-dormancy sanity run; `Spec Gate` not started).
 - Families `13` through `15` now follow the cohesive `12c`-`15c` sequence in rough-in, with family-14 control/animation policy decisions locked.
 - Full family notes live in [`11-15-post-v1-roadmap-rough-in.md`](./11-15-post-v1-roadmap-rough-in.md).
 
@@ -81,14 +81,28 @@ Planning state:
 6. Pass `Spec Gate` before implementation begins.
 
 ## Next 3 Actions
-1. Activate `14b-event-driven-watch-behavior` as the current deliverable and move status to `specifying`.
-2. Finalize `14b` spec gate artifacts (showcase promise, demo script, failure/recovery script, and operator test card).
-3. Pass `14b` `Spec Gate` before starting implementation.
+1. Review the drafted `14b` Spec Gate artifacts with the operator (showcase promise, demo script, failure/recovery script, operator test card — all present in `docs/plan/14b-event-driven-watch-behavior.md`).
+2. Pass `14b` `Spec Gate` (artifacts are drafted and aligned with the `14ab` bottom-edge anchor contract).
+3. Implement the first `14b` slice after `Spec Gate=passed`: watch target resolver (`media + foreground window`), bottom-edge-only anchor selection with suppression reasons, initial playful watch lane sequencing, diagnostics + contract checks + acceptance row `D14b-event-driven-watch-behavior`.
 
 ## Blockers
 - None currently.
 
 ## Last Session Summary
+- Post-dormancy sanity run + activation of `14b-event-driven-watch-behavior`:
+  - Sanity run after ~5 months dormant (last commit `2026-03-09`) passed clean:
+    - `npm install` up to date (72 packages audited)
+    - `npm run check:syntax` green (all 42 modules)
+    - `npm run check:contracts` green (all 26 contract lanes)
+    - `npm run check:layout` + `npm run check:assets` green (`girl` sprite manifest OK, 7 states)
+    - `npm run check:acceptance` -> `28/28 automated checks passed`
+    - live `npm start` on Windows: clean boot, state runtime cycling Idle/Roam, tray surface ready, OpenClaw bridge healthy (`wsCliRelayConfigured` -> `requestSuccess`), online reflection heartbeat + digest flowing, Obsidian memory adapter healthy (no missing workspace files)
+    - operational flag: one proactive dialog probe reached the OpenClaw agent and the agent replied with `OAuth token refresh failed for openai-codex`; the app handled it deterministically (error surfaced as response text, observation logged). Bridge lane itself is healthy; the downstream OpenClaw agent's Codex OAuth token needs re-auth (outside pet repo scope).
+  - Activated `14b-event-driven-watch-behavior` per tracker Next 3 Actions:
+    - deliverable status `queued` -> `specifying` (`docs/plan/14b-event-driven-watch-behavior.md`)
+    - all mandatory Spec Gate artifacts drafted (showcase promise, operator demo script, failure/recovery script, quick operator test card, acceptance evidence checklist, acceptance bar); gate remains `not_started` pending operator review
+  - gate outcome for `14b`: `Spec/Build/Acceptance Gates` all `not_started`.
+  - shipped outcome note: `no visible app change` (sanity run + workflow sync session; app verified runnable).
 - Operator validation update on active `14ab-active-window-avoidance`:
   - quick happy-path script passed in operator run:
     - bottom-edge inspect activation observed

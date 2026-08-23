@@ -127,16 +127,16 @@ Historical v1 deliverables keep their original status wording and are not retrof
 - `accepted` is the only terminal state for future post-v1 deliverables.
 
 ### Current Workflow Snapshot
-- Current Deliverable: `none`
-- Workflow State: `idle`
-- Current Status: `accepted`
+- Current Deliverable: `14b-event-driven-watch-behavior`
+- Workflow State: `specifying`
+- Current Status: `specifying`
 - Last Completed Deliverable: `14ab-active-window-avoidance`
-- Next Detailed Target: `14b-event-driven-watch-behavior`
+- Next Detailed Target: `14c-touch-and-gaze-reactions` (roadmap sequence; rough only)
 - Next Queued Target: `none`
 - Current Gate State:
-  - `Spec Gate`: `not_started` (next deliverable not active yet)
-  - `Build Gate`: `not_started` (next deliverable not active yet)
-  - `Acceptance Gate`: `not_started` (next deliverable not active yet)
+  - `Spec Gate`: `not_started` (artifacts drafted in `14b` deliverable; operator review pending)
+  - `Build Gate`: `not_started`
+  - `Acceptance Gate`: `not_started`
 - Current Session Shipped Outcome:
   - `visible app/runtime change delivered and accepted` (`14ab` active-window avoidance closed)
 - Closed `14ab` implementation outcome:

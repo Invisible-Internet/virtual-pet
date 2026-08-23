@@ -1,9 +1,9 @@
 # Deliverable 14b: Event-Driven Watch Behavior
 
 **Deliverable ID:** `14b-event-driven-watch-behavior`  
-**Status:** `queued`  
-**Owner:** `Mic + Codex`  
-**Last Updated:** `2026-03-09`  
+**Status:** `specifying`  
+**Owner:** `Mic + Primea`  
+**Last Updated:** `2026-08-22`  
 **Depends On:** `14ab-active-window-avoidance`  
 **Blocks:** `14c-touch-and-gaze-reactions`
 
@@ -108,7 +108,7 @@ When media playback is active on a focused window, the pet moves to a determinis
 - Main-process movement authority and clamp invariants remain intact.
 
 ## Implementation Slice (Mandatory)
-- Not started (`queued`).
+- Not started (`specifying`; implementation intentionally deferred until `Spec Gate` passes).
 - First implementation target (post-`14ab` acceptance):
   - watch target resolver (`media + foreground window`)
   - bottom-edge anchor selection + bottom-edge-only fallback/suppression reasons
@@ -124,6 +124,7 @@ When media playback is active on a focused window, the pet moves to a determinis
 ## Iteration Log
 - `2026-03-08`: Queued draft created to capture post-`14ab` playful watch behavior contract.
 - `2026-03-09`: Anchor policy aligned with `14ab` bottom-edge WatchMode contract (no side/top fallback anchors in first slice).
+- `2026-08-22`: Activated as current deliverable after green post-dormancy sanity run (all check lanes green; acceptance `28/28`); status `queued` -> `specifying`.
 
 ## Gate Status
 - `Spec Gate`: `not_started`
@@ -134,3 +135,4 @@ When media playback is active on a focused window, the pet moves to a determinis
 ## Change Log
 - `2026-03-08`: File created from post-`14ab` handoff planning.
 - `2026-03-09`: Replaced lower-right-first anchor language with bottom-edge-only watch anchor contract.
+- `2026-08-22`: Activated as current deliverable; status -> `specifying` (tracker + AGENTS.md synced).
