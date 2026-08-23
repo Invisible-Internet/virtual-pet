@@ -1,6 +1,6 @@
 # D08 Acceptance Smoke Report
 
-- Generated: 2026-03-09T05:40:04.307Z
+- Generated: 2026-08-23T04:53:03.371Z
 - Runner: Codex automated smoke
 - Summary: 28/28 automated checks passed
 
