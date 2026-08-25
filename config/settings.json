@@ -55,6 +55,9 @@
     "openClawWorkspaceRoot": null,
     "obsidianVaultRoot": "W:\\AI\\OpenClaw\\Memory\\Vault"
   },
+  "behavior": {
+    "boredomIntervalMs": 150000
+  },
   "roaming": {
     "mode": "desktop",
     "zone": "desk-center",

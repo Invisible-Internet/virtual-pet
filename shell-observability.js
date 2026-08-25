@@ -818,6 +818,38 @@ function buildBehaviorRow({ settingsSummary, behaviorSnapshot = null }) {
     windowAvoidFallback,
     windowAvoidCooldownEntries,
     windowAvoidCooldownCount: windowAvoidCooldownEntries.length,
+    watchBehaviorActive: Boolean(behaviorSnapshot?.watchBehaviorActive),
+    watchBehaviorLane: toOptionalString(behaviorSnapshot?.watchBehaviorLane, null),
+    watchBehaviorReason:
+      toOptionalString(behaviorSnapshot?.watchBehaviorReason, "none") || "none",
+    watchBehaviorWindowId: toOptionalString(behaviorSnapshot?.watchBehaviorWindowId, null),
+    watchBehaviorSourceApp: toOptionalString(behaviorSnapshot?.watchBehaviorSourceApp, ""),
+    watchBehaviorLaneRemainingMs: Number.isFinite(Number(behaviorSnapshot?.watchBehaviorLaneRemainingMs))
+      ? Math.max(0, Math.round(Number(behaviorSnapshot.watchBehaviorLaneRemainingMs)))
+      : 0,
+    watchBehaviorLaneClip: toOptionalString(behaviorSnapshot?.watchBehaviorLaneClip, null),
+    watchBehaviorMoving: Boolean(behaviorSnapshot?.watchBehaviorMoving),
+    // 14b iteration: sticky watch session + Bored sub-mode.
+    watchSessionActive: Boolean(behaviorSnapshot?.watchSessionActive),
+    watchSessionBored: Boolean(behaviorSnapshot?.watchSessionBored),
+    watchSessionStartedAtMs: Number.isFinite(Number(behaviorSnapshot?.watchSessionStartedAtMs))
+      ? Math.max(0, Math.round(Number(behaviorSnapshot.watchSessionStartedAtMs)))
+      : 0,
+    watchSessionBoredSinceMs: Number.isFinite(Number(behaviorSnapshot?.watchSessionBoredSinceMs))
+      ? Math.max(0, Math.round(Number(behaviorSnapshot.watchSessionBoredSinceMs)))
+      : 0,
+    watchSessionBoredLane: toOptionalString(behaviorSnapshot?.watchSessionBoredLane, null),
+    watchSessionEvents: Array.isArray(behaviorSnapshot?.watchSessionEvents)
+      ? behaviorSnapshot.watchSessionEvents.slice(0, 8).map((entry) => ({
+          event: toOptionalString(entry?.event, "event"),
+          atMs: Number.isFinite(Number(entry?.atMs)) ? Math.max(0, Math.round(Number(entry.atMs))) : 0,
+          detail: toOptionalString(entry?.detail, ""),
+        }))
+      : [],
+    watchTargetActive: Boolean(behaviorSnapshot?.watchTarget?.active),
+    watchTargetWindowId: toOptionalString(behaviorSnapshot?.watchTarget?.windowKey, null),
+    watchTargetSuppression:
+      toOptionalString(behaviorSnapshot?.watchTarget?.suppressionReason, "none") || "none",
     lastManualCorrection: normalizeBehaviorManualCorrection(
       behaviorSnapshot?.lastManualCorrection
     ),
@@ -1924,6 +1956,64 @@ function buildRowDetail({
         value: formatDurationMs(row?.windowInspectDwellMs),
       },
       {
+        label: "Watch Target Active",
+        kind: "runtime",
+        value: [
+          row?.watchTargetActive ? "yes" : "no",
+          row?.watchTargetActive && row?.watchTargetWindowId
+            ? `window ${row.watchTargetWindowId}`
+            : row?.watchTargetActive
+              ? null
+              : row?.watchTargetSuppression !== "none"
+                ? `suppressed (${row.watchTargetSuppression})`
+                : "idle",
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      },
+      {
+        label: "Watch Behavior",
+        kind: "runtime",
+        value: row?.watchBehaviorActive
+          ? [
+              toSentence(row?.watchBehaviorLane, "perch"),
+              `clip ${toSentence(row?.watchBehaviorLaneClip, "IdleReady")}`,
+              row?.watchBehaviorMoving ? "moving" : "held",
+              `${formatDurationMs(row?.watchBehaviorLaneRemainingMs)} left`,
+              row?.watchBehaviorSourceApp || null,
+            ]
+              .filter(Boolean)
+              .join(" · ")
+          : `none (${normalizeReasonLabel(row?.watchBehaviorReason)})`,
+      },
+      {
+        label: "Watch Session",
+        kind: "runtime",
+        value: row?.watchSessionActive
+          ? [
+              row?.watchSessionBored
+                ? `bored (${toSentence(row?.watchSessionBoredLane, "fidget")})`
+                : "engaged",
+              row?.watchSessionBored
+                ? `bored for ${formatDurationMs(row?.watchSessionBoredSinceMs > 0 ? Date.now() - row.watchSessionBoredSinceMs : 0)}`
+                : null,
+            ]
+              .filter(Boolean)
+              .join(" · ")
+          : "none",
+      },
+      {
+        label: "Watch Session Events",
+        kind: "runtime",
+        value:
+          Array.isArray(row?.watchSessionEvents) && row.watchSessionEvents.length > 0
+            ? row.watchSessionEvents
+                .slice(0, 5)
+                .map((entry) => `${entry.event}${entry.detail ? ` (${entry.detail})` : ""} · ${formatDurationMs(entry.atMs > 0 ? Date.now() - entry.atMs : 0)} ago`)
+                .join("; ")
+            : "none",
+      },
+      {
         label: "Avoid Mask Bounds",
         kind: "runtime",
         value: formatBounds(row?.avoidMaskBounds),
@@ -1941,7 +2031,9 @@ function buildRowDetail({
     );
     for (const entry of activeAvoidedDisplays) {
       provenance.push({
-        label: `Display ${entry.displayId}`,
+        // 14b iteration: humanized display labels when the runtime
+        // enriched them (falls back to the raw id).
+        label: typeof entry?.displayName === "string" && entry.displayName ? entry.displayName : `Display ${entry.displayId}`,
         kind: "runtime",
         value: `${formatDurationMs(entry?.remainingMs)} remaining (expires ${formatEpochUtcMs(
           entry?.expiresAtMs

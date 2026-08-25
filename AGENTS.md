@@ -128,17 +128,28 @@ Historical v1 deliverables keep their original status wording and are not retrof
 
 ### Current Workflow Snapshot
 - Current Deliverable: `14b-event-driven-watch-behavior`
-- Workflow State: `specifying`
-- Current Status: `specifying`
+- Workflow State: `implementing`
+- Current Status: `implementing`
 - Last Completed Deliverable: `14ab-active-window-avoidance`
 - Next Detailed Target: `14c-touch-and-gaze-reactions` (roadmap sequence; rough only)
 - Next Queued Target: `none`
 - Current Gate State:
-  - `Spec Gate`: `not_started` (artifacts drafted in `14b` deliverable; operator review pending)
+  - `Spec Gate`: `passed` (`2026-08-24`; operator reviewed drafted deliverable as-is)
   - `Build Gate`: `not_started`
   - `Acceptance Gate`: `not_started`
 - Current Session Shipped Outcome:
-  - `visible app/runtime change delivered and accepted` (`14ab` active-window avoidance closed)
+  - `no visible app change` (`14b` Spec Gate lock + anchor-policy spec alignment; first implementation slice authorized)
+- `14b` Spec Gate passed:
+  - operator reviewed the drafted `14b` deliverable as-is and passed `Spec Gate` (`2026-08-24`)
+  - status advanced `specifying` -> `implementing` (deliverable doc + tracker + AGENTS.md synced)
+  - spec anchor-policy wording aligned with `14ab` final tuning:
+    - initial watch-anchor selection uses corner-preferred weighted bottom-edge selection
+    - deterministic `bottom_center` -> `bottom_right_quarter` -> `bottom_left_quarter` order retained only as blocked-candidate fallback traversal
+  - first `14b` implementation slice authorized:
+    - watch target resolver (`media + foreground window`)
+    - bottom-edge-only anchor selection with explicit suppression/fallback reasons
+    - playful watch lane sequencing (`window_perch_watch`, `window_edge_patrol`, `window_run_bounce`)
+    - observability fields + `scripts/check-watch-behavior-policy.js` + acceptance row `D14b-event-driven-watch-behavior`
 - Closed `14ab` implementation outcome:
   - spec lock remains active in `docs/plan/14ab-active-window-avoidance.md`:
     - activation boundary (`Windows + desktop roam` only)
@@ -219,9 +230,9 @@ Historical v1 deliverables keep their original status wording and are not retrof
   - created `docs/plan/14b-event-driven-watch-behavior.md` draft
   - locked queued rough contract for:
     - playback-triggered focused-window watch target
-    - bottom-edge-only watch anchors with deterministic order
+    - bottom-edge-only watch anchors (corner-preferred selection; deterministic center-first fallback traversal)
     - playful watch behaviors (`window_perch_watch`, `window_edge_patrol`, `window_run_bounce`)
-  - gate state remains queued (`Spec/Build/Acceptance` not started)
+  - gate state: `Spec Gate` passed (`2026-08-24`); `Build/Acceptance` not started; deliverable now `implementing`
 - Closed `14a` implementation outcome:
   - implemented deterministic roam policy helper:
     - `roam-policy.js` with pacing windows (`initial`, `rest`, `retry`)

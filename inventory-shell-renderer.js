@@ -178,6 +178,10 @@ let setupExtraInterestPairs = [];
 let activeSetupPreviewFileId = "SOUL.md";
 let activeObservabilitySubjectId = OBSERVABILITY_SUBJECT_IDS.bridge;
 let observabilityLoading = false;
+// 14b iteration: the Status tab auto-refreshes its snapshot while visible
+// (cooldowns and lane timers tick down on their own instead of going stale).
+let statusAutoRefreshTimer = null;
+const STATUS_AUTO_REFRESH_MS = 2500;
 let statusTone = "muted";
 let statusMessage = "";
 let hoverHintMessage = "";
@@ -1320,6 +1324,12 @@ function renderObservability() {
           },
           { label: "Fallback", value: formatText(rows.behavior?.fallbackReason, "none") },
           { label: "Window Fallback", value: formatText(rows.behavior?.windowAvoidFallback, "none") },
+          {
+            label: "Watch Behavior",
+            value: rows.behavior?.watchBehaviorActive
+              ? `${formatText(rows.behavior?.watchBehaviorLane, "perch")} (clip ${formatText(rows.behavior?.watchBehaviorLaneClip, "IdleReady")}${rows.behavior?.watchBehaviorMoving ? ", moving" : ""})`
+              : "none",
+          },
         ],
         {
           subjectId: OBSERVABILITY_SUBJECT_IDS.behavior,
@@ -1678,6 +1688,42 @@ async function refreshObservability(successMessage = "Status refreshed.") {
   }
 }
 
+// 14b iteration: silent variant for the auto-refresh pump — no status-bar
+// chatter, no button flicker (the manual Refresh stays the loud path).
+async function silentRefreshObservability() {
+  if (observabilityLoading) return;
+  if (getActiveTab() !== TAB_IDS.status) return;
+  if (typeof window.inventoryAPI?.getObservabilitySnapshot !== "function") return;
+  observabilityLoading = true;
+  try {
+    latestObservabilitySnapshot = await window.inventoryAPI.getObservabilitySnapshot();
+    const preferredSubject =
+      activeObservabilitySubjectId && subjectExistsInSnapshot(latestObservabilitySnapshot, activeObservabilitySubjectId)
+        ? activeObservabilitySubjectId
+        : pickDefaultObservabilitySubject(latestObservabilitySnapshot);
+    await loadObservabilityDetail(preferredSubject);
+  } catch {
+    // Silent path: transient probe hiccups should not nag the operator.
+  } finally {
+    observabilityLoading = false;
+    if (getActiveTab() === TAB_IDS.status) render();
+  }
+}
+
+function startStatusAutoRefresh() {
+  stopStatusAutoRefresh();
+  statusAutoRefreshTimer = window.setInterval(() => {
+    if (document.hidden) return;
+    void silentRefreshObservability();
+  }, STATUS_AUTO_REFRESH_MS);
+}
+
+function stopStatusAutoRefresh() {
+  if (!statusAutoRefreshTimer) return;
+  window.clearInterval(statusAutoRefreshTimer);
+  statusAutoRefreshTimer = null;
+}
+
 async function refreshSetupSnapshot(successMessage = "Setup targets loaded.") {
   if (typeof window.inventoryAPI?.getSetupBootstrapSnapshot !== "function") return;
   setupLoading = true;
@@ -1982,6 +2028,9 @@ function syncShellState(payload) {
   ) {
     void refreshShellSettingsSnapshot("Advanced settings loaded.");
   }
+  // 14b iteration: auto-refresh only runs while the Status tab is visible.
+  if (getActiveTab() === TAB_IDS.status) startStatusAutoRefresh();
+  else stopStatusAutoRefresh();
 }
 
 async function initialize() {
@@ -2002,6 +2051,7 @@ async function initialize() {
 
 closeButton?.addEventListener("click", async () => {
   if (activePlacement) await finishPlacement(false);
+  stopStatusAutoRefresh();
   window.close();
 });
 refreshButton?.addEventListener("click", () => {

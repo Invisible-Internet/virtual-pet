@@ -175,6 +175,13 @@ const CASES = Object.freeze([
     script: "scripts/check-roam-policy.js",
   },
   {
+    id: "D14b-event-driven-watch-behavior",
+    deliverable: "14b-event-driven-watch-behavior",
+    scenario:
+      "Media-watch target resolution, playful lane cycling (perch/patrol/run-bounce), anchor-relative lane geometry, and WatchMode lane visual overrides remain deterministic with explicit suppression and fallback reasons.",
+    script: "scripts/check-watch-behavior-policy.js",
+  },
+  {
     id: "Layout-assets",
     deliverable: "core-renderer-assets",
     scenario: "Layout bounds and required sprite assets remain internally consistent.",

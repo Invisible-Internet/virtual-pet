@@ -147,6 +147,16 @@ const SHELL_SETTINGS_FIELDS = Object.freeze([
     max: MAX_CHARACTER_SCALE_PERCENT,
     defaultValue: DEFAULT_CHARACTER_SCALE_PERCENT,
   }),
+  Object.freeze({
+    key: "behavior.boredomIntervalMs",
+    label: "Boredness Interval (ms)",
+    description:
+      "How long continuous video watch stays engaged before the pet gets Bored. 30s to 1h.",
+    kind: "integer",
+    min: 30000,
+    max: 3600000,
+    defaultValue: 150000,
+  }),
 ]);
 
 const SHELL_SETTINGS_FIELD_MAP = new Map(SHELL_SETTINGS_FIELDS.map((field) => [field.key, field]));
@@ -168,6 +178,7 @@ const FIELD_ENV_OVERRIDE_KEYS = Object.freeze({
   "ui.diagnosticsEnabled": "PET_UI_DIAGNOSTICS_ENABLED",
   "dialog.alwaysShowBubble": "PET_DIALOG_ALWAYS_SHOW_BUBBLE",
   "ui.characterScalePercent": "PET_UI_CHARACTER_SCALE_PERCENT",
+  "behavior.boredomIntervalMs": "PET_BOREDNESS_INTERVAL_MS",
 });
 
 function toOptionalString(value, fallback = null) {

@@ -93,6 +93,7 @@ const {
 } = require("./memory-pipeline");
 const { DEFAULT_STATE_CATALOG_PATH, createStateRuntime } = require("./state-runtime");
 const {
+  DEFAULT_BEHAVIOR_BOREDOM_INTERVAL_MS,
   DEFAULT_CHARACTER_SCALE_PERCENT,
   DEFAULT_ROAMING_ZONE,
   loadRuntimeSettings,
@@ -126,6 +127,7 @@ const {
   resolveBottomEdgeInspectAnchor,
   resolveRoamPacingDelay,
 } = require("./roam-policy");
+const WATCH_BEHAVIOR_POLICY = require("./watch-behavior-policy");
 const {
   DEFAULT_OBSERVABILITY_SUBJECT_ID,
   OBSERVABILITY_DETAIL_ACTION_IDS,
@@ -240,6 +242,15 @@ const FOREGROUND_WINDOW_PROBE_TIMEOUT_MS = 800;
 const MEDIA_WATCHMODE_DWELL_MS = 30000;
 const MEDIA_WATCHMODE_FOCUS_HOLD_EXTENSION_MS = 12000;
 const MEDIA_WATCHMODE_FOCUS_LOSS_GRACE_MS = 1200;
+// 14b iteration: Bored sub-mode micro-lane cadence + watch-session event
+// ring bounds. Boredness itself is operator-tunable via
+// behavior.boredomIntervalMs (settings-runtime defaults to 150s).
+const BORED_FIDGET_PAUSE_MIN_MS = 450;
+const BORED_FIDGET_PAUSE_MAX_MS = 900;
+const WATCH_SESSION_EVENT_RING_SIZE = 8;
+const WATCH_SESSION_EVENT_TTL_MS = 120000;
+const PET_ALWAYS_ON_TOP_LEVEL = "screen-saver";
+const PET_ALWAYS_ON_TOP_REASSERT_MS = 5000;
 const LOCAL_MEDIA_STOP_DEBOUNCE_MS = 8000;
 const MUSIC_DANCE_DURATION_MS = 5200;
 const MEDIA_VIDEO_PROVIDERS = new Set(["youtube", "netflix"]);
@@ -570,6 +581,38 @@ const windowInspectPolicy = {
   lastInspectAtMs: 0,
   lastInspectWindowId: null,
   byWindowLastInspectAtMs: new Map(),
+};
+
+// 14b: event-driven watch behavior lane memory. Active only while a media
+// watch anchor is live; reset when the watch session ends.
+const watchBehaviorRuntime = {
+  active: false,
+  windowKey: null,
+  laneId: null,
+  laneIndex: -1,
+  laneActivatedAtMs: 0,
+  laneDurationMs: 0,
+  movingUntilMs: 0,
+  lastLaneId: null,
+  reason: WATCH_BEHAVIOR_POLICY.WATCH_DECISION_REASONS.watchBehaviorIdle,
+};
+
+// 14b iteration: continuous media-watch session tracking. While a media
+// watch anchor is live (playback + focus held), the session persists; the
+// boredom timer decides when the Bored sub-mode starts. Pet exits watch
+// only on explicit user action (drag, dialog) or the playback itself
+// stopping — never on the old fixed dwell cap.
+const watchSessionRuntime = {
+  active: false,
+  startedAtMs: 0,
+  boredomDueAtMs: 0,
+  bored: false,
+  boredSinceMs: 0,
+  laneId: null,
+  laneActivatedAtMs: 0,
+  laneDurationMs: 0,
+  movement: null, // { targetWinX, targetWinY, speedPxPerSec } for glance beats
+  fidgetPauseUntilMs: 0,
 };
 
 const PET_LAYOUT = computePetLayout(BASE_LAYOUT);
@@ -3241,6 +3284,47 @@ async function runOpenClawPairingProbe() {
   return probe;
 }
 
+function resolveDisplayLabelById(displayId) {
+  if (typeof displayId !== "string" || displayId.trim().length === 0) return null;
+  try {
+    const allDisplays = screen.getAllDisplays() || [];
+    const primary = screen.getPrimaryDisplay();
+    for (const entry of allDisplays) {
+      if (entry?.id === displayId) {
+        const bounds = entry.bounds || {};
+        const width = Number.isFinite(Number(bounds.width)) ? Math.round(Number(bounds.width)) : 0;
+        const base =
+          primary && entry.id === primary.id
+            ? "primary display"
+            : `display ${allDisplays.indexOf(entry) + 1}`;
+        return width > 0 ? `${base} (${width}px)` : base;
+      }
+    }
+  } catch {
+    // Display enumeration is best-effort; raw id stays visible downstream.
+  }
+  return null;
+}
+
+// 14b iteration: humanize the 14a monitor-avoidance list. "AVOIDED DISPLAYS
+// 12 (31s)" became "Staying off primary display (31s)" — same data, readable.
+function buildHumanizedAvoidedDisplays(entries = []) {
+  if (!Array.isArray(entries)) return [];
+  return entries
+    .map((entry) => {
+      if (!entry || typeof entry !== "object") return null;
+      const displayId = typeof entry.displayId === "string" ? entry.displayId : "";
+      const remainingMs = Math.max(0, Math.round(Number(entry.remainingMs) || 0));
+      return {
+        ...entry,
+        displayName: resolveDisplayLabelById(displayId) || displayId || "unknown display",
+        remainingSeconds: Math.ceil(remainingMs / 1000),
+        humanized: `Staying off ${resolveDisplayLabelById(displayId) || displayId || "that display"} for ${Math.ceil(remainingMs / 1000)}s`,
+      };
+    })
+    .filter(Boolean);
+}
+
 function buildCurrentBehaviorRuntimeSnapshot(nowMs = Date.now()) {
   const safeNow = Math.max(0, Math.round(Number(nowMs) || 0));
   const roamMode = latestShellState?.roaming?.mode || ROAMING_MODES.desktop;
@@ -3261,6 +3345,9 @@ function buildCurrentBehaviorRuntimeSnapshot(nowMs = Date.now()) {
       : foregroundWindowRuntime.reason || "none";
   return {
     ...snapshot,
+    // 14b iteration: humanized monitor-avoidance rows (display names +
+    // "Staying off X for Ns" copy) for the shared shell surfaces.
+    activeAvoidedDisplays: buildHumanizedAvoidedDisplays(snapshot.activeAvoidedDisplays || []),
     roamPhase: typeof roamState.phase === "string" ? roamState.phase : "idle",
     nextDecisionAtMs: Math.max(0, Math.round(Number(roamState.nextDecisionAtMs) || 0)),
     hasQueuedDestination: Boolean(roamState.queuedDestination),
@@ -3297,6 +3384,46 @@ function buildCurrentBehaviorRuntimeSnapshot(nowMs = Date.now()) {
     windowAvoidFallback: foregroundWindowRuntime.fallbackReason || "none",
     windowAvoidCooldownEntries: activeAvoidedWindows,
     windowAvoidCooldownCount: activeAvoidedWindows.length,
+    ...buildWatchBehaviorObservability(safeNow || Date.now()),
+  };
+}
+
+// 14b: event-driven watch behavior observability. Pure read of the lane
+// runtime + current watch target; never mutates state.
+function buildWatchBehaviorObservability(nowMs) {
+  const laneId = watchBehaviorRuntime.active && watchBehaviorRuntime.laneId
+    ? watchBehaviorRuntime.laneId
+    : null;
+  const laneVisual = WATCH_BEHAVIOR_POLICY.resolveWatchLaneVisual({ laneId });
+  const watchSnapshot = WATCH_BEHAVIOR_POLICY.buildWatchBehaviorSnapshot({
+    active: watchBehaviorRuntime.active,
+    laneId,
+    laneActivatedAtMs: watchBehaviorRuntime.laneActivatedAtMs,
+    laneDurationMs: watchBehaviorRuntime.laneDurationMs,
+    windowId: watchBehaviorRuntime.windowKey,
+    sourceAppLabel: roamState.inspectAnchor?.sourceAppLabel || "",
+    reason: watchBehaviorRuntime.reason || WATCH_BEHAVIOR_POLICY.WATCH_DECISION_REASONS.watchBehaviorIdle,
+    nowMs,
+  });
+  return {
+    watchBehaviorActive: watchSnapshot.active,
+    watchBehaviorLane: watchSnapshot.laneId,
+    watchBehaviorReason: watchSnapshot.reason,
+    watchBehaviorWindowId: watchSnapshot.windowId,
+    watchBehaviorSourceApp: watchSnapshot.sourceAppLabel,
+    watchBehaviorLaneRemainingMs: watchSnapshot.laneRemainingMs,
+    watchBehaviorLaneClip: laneVisual.clip,
+    watchBehaviorMoving: Boolean(watchBehaviorLaneMove),
+    // 14b iteration: sticky session + Bored sub-mode visibility.
+    watchSessionActive: watchSessionRuntime.active,
+    watchSessionBored: watchSessionRuntime.bored,
+    watchSessionStartedAtMs: watchSessionRuntime.startedAtMs,
+    watchSessionBoredSinceMs: watchSessionRuntime.boredSinceMs,
+    watchSessionBoredLane:
+      watchSessionRuntime.bored && watchSessionRuntime.laneId ? watchSessionRuntime.laneId : null,
+    watchSessionEvents: listWatchSessionEvents(nowMs),
+    // Live watch target resolution (media + foreground) for operator visibility.
+    watchTarget: resolveCurrentWatchTarget(),
   };
 }
 
@@ -3968,6 +4095,17 @@ function getWindowDisplay(targetWindow, windowSize = null) {
   return screen.getDisplayNearestPoint(center);
 }
 
+// 14b iteration: display id for an arbitrary screen point (seam-walk leg
+// routing). Returns null when the point can't be resolved.
+function getDisplayIdForPoint(x, y) {
+  if (!Number.isFinite(Number(x)) || !Number.isFinite(Number(y))) return null;
+  try {
+    return screen.getDisplayNearestPoint({ x: Number(x), y: Number(y) })?.id || null;
+  } catch {
+    return null;
+  }
+}
+
 function findPropWindowRecordByWebContentsId(webContentsId) {
   if (!Number.isFinite(Number(webContentsId))) return null;
   for (const record of propWindows.values()) {
@@ -4054,6 +4192,10 @@ function isAmbientStateId(stateId) {
     stateId === "Idle" ||
     stateId === "Roam" ||
     stateId === "WatchMode" ||
+    // 14b iteration: Bored is a sub-mode of media watch; roam treats it the
+    // same as the engaged WatchMode lane (no autonomous roam while the
+    // video is being watched).
+    stateId === "Bored" ||
     stateId === "MusicChill"
   );
 }
@@ -4909,6 +5051,16 @@ function cancelRoamMotion() {
   const nowMs = Date.now();
   const [winX, winY] = win && !win.isDestroyed() ? win.getPosition() : [0, 0];
   const shouldEmitStop = roamState.phase === "moving" && !dragging && !flingState.active;
+  // 14b iteration: capture the media-watch context before clearing the
+  // anchor. A cancel that lands while the pet is actively engaged/bored on
+  // a media anchor (drag, fling, dialog open, zone-roam exit) is an
+  // explicit user action: it ends the watch session per the sticky-watch
+  // contract. Internal cancels (leg-complete, rest pacing) keep whatever
+  // phase they hold and never reset a live session.
+  const cancelLandedOnLiveMediaWatch = Boolean(
+    isMediaWatchInspectAnchor(roamState.inspectAnchor) &&
+      (roamState.phase === "moving" || roamState.phase === "inspect_dwell")
+  );
   roamState.phase = "idle";
   roamState.destination = null;
   roamState.inspectAnchor = null;
@@ -4925,6 +5077,19 @@ function cancelRoamMotion() {
   roamState.lastStepMs = nowMs;
   roamState.nextDecisionAtMs = roamState.queuedDestination ? nowMs + ROAM_ZONE_ENTRY_DELAY_MS : 0;
   roamState.foregroundRevisionAtLegStart = 0;
+  // 14b: lane movement is part of roam motion; dropping it here (dialog open,
+  // drag, fling, conversation hold) prevents a stale lane step from snapping
+  // the pet on the next inspect-dwell entry.
+  resetWatchBehaviorRuntime("roam_motion_cancelled");
+  if (cancelLandedOnLiveMediaWatch && (watchSessionRuntime.active || watchSessionRuntime.bored)) {
+    const wasBored = Boolean(watchSessionRuntime.bored);
+    recordWatchSessionEvent(
+      wasBored ? "session_end_bored" : "session_end",
+      nowMs,
+      dragging || flingState.active ? "user_drag" : "dialog_or_mode_change"
+    );
+    resetWatchSessionRuntime("explicit_user_action");
+  }
   if (foregroundWindowRuntime.windowInspectState === "active" && roamState.phase !== "inspect_dwell") {
     foregroundWindowRuntime.windowInspectState = "idle";
     foregroundWindowRuntime.windowInspectReason = "none";
@@ -5085,7 +5250,7 @@ function beginRoamLeg(nowMs = Date.now()) {
     !isInspectDestination &&
     canRunDistance &&
     (queuedDestination?.preferRun === true || Math.random() < 0.55);
-  const roamBounds =
+  const destinationRoamBounds =
     destination.bounds ||
     getRoamBounds(
       getWindowDisplay(win, getPetWindowSize()),
@@ -5093,6 +5258,30 @@ function beginRoamLeg(nowMs = Date.now()) {
       getRoamZoneLabel(latestShellState),
       latestShellState?.roaming?.zoneRect || null
     );
+  // 14b iteration: cross-monitor seam walk. When the destination sits on a
+  // different display, clamping the whole leg to the destination display's
+  // bounds snapped the pet across the screen on the first step (the "pop")
+  // and aborted the leg before it could enter watch. Widen the clamp to the
+  // union of both displays so the pet crosses the seam in small visible
+  // steps and arrives on the far display normally.
+  let roamBounds = destinationRoamBounds;
+  const destinationDisplayId = getDisplayIdForPoint(
+    Number(destination.x),
+    Number(destination.y)
+  );
+  if (
+    destinationDisplayId &&
+    destinationDisplayId !== (getWindowDisplay(win, getPetWindowSize())?.id || null)
+  ) {
+    const petDisplayId = getWindowDisplay(win, getPetWindowSize())?.id;
+    const unionArea = getBoundsUnion(
+      screen
+        .getAllDisplays()
+        .filter((entry) => entry?.id === destinationDisplayId || entry?.id === petDisplayId)
+        .map((entry) => normalizeBoundsRect(getClampArea(entry)))
+    );
+    if (unionArea) roamBounds = unionArea;
+  }
   const petBounds = destination.petBounds || getRoamPetBounds();
   const direction = resolveRoamVisualDirection(
     destination.x - winX,
@@ -5233,6 +5422,10 @@ function beginWindowInspectDwell(nowMs = Date.now()) {
       strength: 0,
     },
   });
+  if (isMediaWatchInspectAnchor(inspectAnchor)) {
+    // 14b: kick the playful watch lane state machine for this session.
+    startWatchLane(nowMs);
+  }
   return true;
 }
 
@@ -5257,16 +5450,88 @@ function isFocusedWindowMatchingInspectAnchor(inspectAnchor = roamState.inspectA
   return focusedWindowId === anchorWindowId;
 }
 
+// 14b iteration: is the currently focused window one of the pet's own
+// windows (pet body, shared shell / Status, zone selector, prop windows)?
+// Checking the pet via Status must not read as "focus left the video" and
+// kill the watch hold — own windows are neutral for focus matching.
+function isOwnProcessWindowFocused() {
+  const snapshot = latestForegroundWindowSnapshot;
+  if (snapshot?.ok) {
+    const probePid = Number(snapshot.processId);
+    if (Number.isFinite(probePid) && probePid > 0 && probePid === process.pid) {
+      return true;
+    }
+  }
+  const ownHandles = collectOwnWindowHandles();
+  const focusedWindowId = normalizeWindowIdForComparison(
+    foregroundWindowRuntime.foregroundWindowWindowId || snapshot?.windowId
+  );
+  if (!focusedWindowId) return false;
+  return ownHandles.some((handle) => normalizeWindowIdForComparison(handle) === focusedWindowId);
+}
+
+function collectOwnWindowHandles() {
+  const handles = [];
+  try {
+    if (win && !win.isDestroyed()) handles.push(win.getNativeWindowHandle());
+    if (inventoryWin && !inventoryWin.isDestroyed()) handles.push(inventoryWin.getNativeWindowHandle());
+    if (zoneSelectorWin && !zoneSelectorWin.isDestroyed()) handles.push(zoneSelectorWin.getNativeWindowHandle());
+    for (const record of propWindows.values()) {
+      if (record?.window && !record.window.isDestroyed()) handles.push(record.window.getNativeWindowHandle());
+    }
+  } catch {
+    // Native handles are best-effort identity; skip on any failure.
+  }
+  const normalized = [];
+  for (const buffer of handles) {
+    if (!buffer || typeof buffer.toString !== "function") continue;
+    const hex = buffer
+      .toString("hex")
+      .replace(/^0+/, "")
+      .toUpperCase();
+    if (hex.length > 0) normalized.push(`0x${hex}`);
+  }
+  return normalized;
+}
+
 function shouldHoldMediaWatchInspectByFocus(inspectAnchor = roamState.inspectAnchor) {
   if (!isMediaWatchInspectAnchor(inspectAnchor)) return false;
+  // Own-process surfaces (Status/Inventory, zone selector, prop windows)
+  // are neutral: the user is interacting with the pet itself, not away from
+  // the video. Treat them exactly like the video window for hold purposes.
+  if (isOwnProcessWindowFocused()) return true;
   if (!isFocusedWindowMatchingInspectAnchor(inspectAnchor)) return false;
   return true;
 }
 
+function resolveBorednessIntervalMs() {
+  const ms = Number(runtimeSettings?.behavior?.boredomIntervalMs);
+  if (Number.isFinite(ms) && ms >= 30000) {
+    return Math.min(3600000, Math.round(ms));
+  }
+  return DEFAULT_BEHAVIOR_BOREDOM_INTERVAL_MS;
+}
+
+// 14b iteration: sticky media watch. While focus holds the video (or the
+// pet's own surfaces), the watch session extends indefinitely in bounded
+// chunks and the state flips to Bored once the boredom interval elapses.
+// A fixed dwell cap no longer exists: the session only ends when hold
+// fails, playback stops, or an explicit user action (drag / dialog) lands.
 function extendMediaWatchInspectDwell(nowMs = Date.now()) {
   if (!stateRuntime) return false;
   const inspectAnchor = roamState.inspectAnchor;
   if (!shouldHoldMediaWatchInspectByFocus(inspectAnchor)) return false;
+  ensureWatchSessionStarted(nowMs);
+  // 14b iteration: boredom gate. The pet stays engaged until the
+  // operator-configured interval elapses, then flips into the Bored state.
+  // (Roam was only ever reachable through Bored while playback continues.)
+  if (
+    !watchSessionRuntime.bored &&
+    watchSessionRuntime.borednessDueAtMs > 0 &&
+    nowMs >= watchSessionRuntime.borednessDueAtMs
+  ) {
+    startBoredWatchMode(nowMs);
+  }
   const extensionMs = Math.max(1000, Math.round(MEDIA_WATCHMODE_FOCUS_HOLD_EXTENSION_MS));
   roamState.nextDecisionAtMs = nowMs + extensionMs;
   roamState.mediaWatchFocusMismatchSinceMs = 0;
@@ -5274,29 +5539,633 @@ function extendMediaWatchInspectDwell(nowMs = Date.now()) {
   foregroundWindowRuntime.windowInspectReason =
     ROAM_POLICY_DECISION_REASONS.foregroundWindowInspectBottomEdgeActive;
   foregroundWindowRuntime.windowInspectDwellMs = extensionMs;
-  if (
-    latestStateSnapshot?.currentState !== "WatchMode" ||
-    latestStateSnapshot?.reason !== "media_playing_video_watch_mode"
-  ) {
-    stateRuntime.activateState("WatchMode", {
+  const isBored = Boolean(watchSessionRuntime.bored);
+  let visualClip = "IdleReady";
+  let visualDirection = "Up";
+  if (isBored) {
+    const boredLaneVisual = WATCH_BEHAVIOR_POLICY.resolveBoredLaneVisual({
+      laneId: watchSessionRuntime.laneId || WATCH_BEHAVIOR_POLICY.BORED_LANE_FIDGET,
+    });
+    visualClip = boredLaneVisual.clip;
+    visualDirection = boredLaneVisual.direction;
+  } else {
+    const activeLaneMove = watchBehaviorLaneMove;
+    const activeLaneVisual =
+      !activeLaneMove && watchBehaviorRuntime.active && watchBehaviorRuntime.laneId
+        ? WATCH_BEHAVIOR_POLICY.resolveWatchLaneVisual({ laneId: watchBehaviorRuntime.laneId })
+        : null;
+    visualClip = activeLaneMove
+      ? activeLaneMove.clip
+      : activeLaneVisual
+        ? activeLaneVisual.clip
+        : "IdleReady";
+    visualDirection = activeLaneMove
+      ? activeLaneMove.direction
+      : activeLaneVisual
+        ? activeLaneVisual.direction
+        : "Up";
+  }
+  const currentReason = isBored ? "media_watch_bored" : "media_playing_video_watch_mode";
+  if (latestStateSnapshot?.currentState !== (isBored ? "Bored" : "WatchMode") || latestStateSnapshot?.reason !== currentReason) {
+    const stateId = isBored ? "Bored" : "WatchMode";
+    const visualOverrides = {
+      clip: visualClip,
+      direction: visualDirection,
+    };
+    const boredLaneVisual = isBored
+      ? WATCH_BEHAVIOR_POLICY.resolveBoredLaneVisual({ laneId: watchSessionRuntime.laneId || WATCH_BEHAVIOR_POLICY.BORED_LANE_FIDGET })
+      : null;
+    if (boredLaneVisual?.overlay) visualOverrides.overlay = boredLaneVisual.overlay;
+    stateRuntime.activateState(stateId, {
       source: typeof inspectAnchor.stateSource === "string" ? inspectAnchor.stateSource : "media",
-      reason: "media_playing_video_watch_mode",
+      reason: currentReason,
       trigger: "media",
       durationMs: extensionMs,
       context: {
         roamMode: latestShellState?.roaming?.mode || ROAMING_MODES.desktop,
         windowId: inspectAnchor.windowId || "unknown",
         anchorKey: inspectAnchor.key || "bottom_center",
+        ...(watchBehaviorRuntime.active && watchBehaviorRuntime.laneId
+          ? { watchBehavior: watchBehaviorRuntime.laneId }
+          : {}),
+        ...(isBored && watchSessionRuntime.laneId
+          ? { boredBehavior: watchSessionRuntime.laneId }
+          : {}),
         ...(inspectAnchor.sourceAppLabel ? { sourceAppLabel: inspectAnchor.sourceAppLabel } : {}),
         ...(inspectAnchor.titleLabel ? { titleLabel: inspectAnchor.titleLabel } : {}),
       },
+      visualOverrides,
+    });
+    recordWatchSessionEvent(isBored ? "bored_enter" : "engaged_enter", nowMs);
+  }
+  return true;
+}
+
+// ---------------------------------------------------------------------------
+// 14b: event-driven watch behavior lanes (media watch only)
+//
+// Lanes are decorative sub-modes of the media watch dwell. They only remap
+// WatchMode visual overrides (clip/direction) and drive bounded, anchor-
+// relative horizontal motion through the same clamp authority as roam.
+// They never write states, start roam legs, or touch avoid/inspect policy.
+// ---------------------------------------------------------------------------
+
+const WATCH_LANE_MOVING_TIMEOUT_MS = 5000;
+let watchBehaviorLaneMove = null;
+
+function resetWatchBehaviorLaneMovement() {
+  watchBehaviorLaneMove = null;
+}
+
+function resetWatchBehaviorRuntime(reason) {
+  resetWatchBehaviorLaneMovement();
+  watchBehaviorRuntime.active = false;
+  watchBehaviorRuntime.windowKey = null;
+  watchBehaviorRuntime.laneId = null;
+  watchBehaviorRuntime.laneIndex = -1;
+  watchBehaviorRuntime.laneActivatedAtMs = 0;
+  watchBehaviorRuntime.laneDurationMs = 0;
+  watchBehaviorRuntime.movingUntilMs = 0;
+  watchBehaviorRuntime.lastLaneId = null;
+  watchBehaviorRuntime.reason = reason || WATCH_BEHAVIOR_POLICY.WATCH_DECISION_REASONS.watchBehaviorIdle;
+}
+
+function watchBehaviorReasonForLane(laneId) {
+  if (laneId === WATCH_BEHAVIOR_POLICY.WATCH_LANE_WINDOW_EDGE_PATROL) {
+    return WATCH_BEHAVIOR_POLICY.WATCH_DECISION_REASONS.watchBehaviorEdgePatrol;
+  }
+  if (laneId === WATCH_BEHAVIOR_POLICY.WATCH_LANE_WINDOW_RUN_BOUNCE) {
+    return WATCH_BEHAVIOR_POLICY.WATCH_DECISION_REASONS.watchBehaviorRunBounce;
+  }
+  return WATCH_BEHAVIOR_POLICY.WATCH_DECISION_REASONS.watchBehaviorPerch;
+}
+
+function resolveCurrentWatchTarget(foregroundContext = null) {
+  const candidate = foregroundContext && foregroundContext.candidate
+    ? foregroundContext.candidate
+    : latestForegroundWindowSnapshot?.ok && latestForegroundWindowSnapshot.bounds
+      ? {
+          windowId: latestForegroundWindowSnapshot.windowId,
+          bounds: latestForegroundWindowSnapshot.bounds,
+        }
+      : null;
+  return WATCH_BEHAVIOR_POLICY.resolveWatchTarget({
+    mediaSnapshot: latestLocalMediaSnapshot,
+    foregroundCandidate: candidate,
+  });
+}
+
+// Resolve a bounded horizontal lane target relative to the active anchor's
+// screen-space point. Keeps the pet near the bottom-edge anchor.
+function resolveWatchLaneMove(laneId, { target, nowMs = Date.now() } = {}) {
+  const inspectAnchor = roamState.inspectAnchor;
+  const anchorPoint = inspectAnchor?.point;
+  if (!anchorPoint || !Number.isFinite(Number(anchorPoint.x)) || !Number.isFinite(Number(anchorPoint.y))) {
+    return null;
+  }
+  const petBounds = getRoamPetBounds(nowMs);
+  const anchorX = Number(anchorPoint.x);
+  const anchorY = Number(anchorPoint.y);
+  // Window x/y that puts the pet visual center at the anchor point.
+  const baseWinX = anchorX - (Number(petBounds.x) || 0) - (Number(petBounds.width) || 0) * 0.5;
+  const baseWinY = anchorY - (Number(petBounds.y) || 0) - (Number(petBounds.height) || 0) * 0.5;
+  const [winX, _winY] = win && !win.isDestroyed() ? win.getPosition() : [baseWinX, baseWinY];
+  const currentPetScreenX = winX + (Number(petBounds.x) || 0) + (Number(petBounds.width) || 0) * 0.5;
+
+  let move = null;
+  if (laneId === WATCH_BEHAVIOR_POLICY.WATCH_LANE_WINDOW_EDGE_PATROL) {
+    const patrol = WATCH_BEHAVIOR_POLICY.resolveWatchPatrolMove({
+      petX: currentPetScreenX,
+      randomUnit: Math.random(),
+    });
+    move = {
+      fromX: patrol.fromX,
+      targetX: patrol.targetX,
+      direction: patrol.direction,
+      speedPxPerSec: ROAM_WALK_SPEED_PX_PER_SEC,
+      clip: "Walk",
+    };
+  } else if (laneId === WATCH_BEHAVIOR_POLICY.WATCH_LANE_WINDOW_RUN_BOUNCE) {
+    const windowCenterX = target.bounds
+      ? Number(target.bounds.x) + Number(target.bounds.width) * 0.5
+      : anchorX;
+    const bounce = WATCH_BEHAVIOR_POLICY.resolveWatchRunBounceMove({
+      petX: currentPetScreenX,
+      windowCenterX,
+      randomUnit: Math.random(),
+    });
+    move = {
+      fromX: bounce.fromX,
+      targetX: bounce.targetX,
+      direction: bounce.direction,
+      speedPxPerSec: ROAM_RUN_SPEED_PX_PER_SEC,
+      clip: "Run",
+    };
+  }
+  if (!move) return null;
+  const distancePx = Math.abs(move.targetX - move.fromX);
+  return {
+    targetWinX: baseWinX + (move.targetX - anchorX),
+    targetWinY: baseWinY,
+    fromWinX: baseWinX + (move.fromX - anchorX),
+    fromWinY: baseWinY,
+    distancePx,
+    direction: move.direction,
+    speedPxPerSec: move.speedPxPerSec,
+    clip: move.clip,
+    laneId,
+  };
+}
+
+function updateWatchLaneVisual(laneId, direction = "Up") {
+  const laneVisual = WATCH_BEHAVIOR_POLICY.resolveWatchLaneVisual({ laneId, direction });
+  if (latestStateSnapshot?.currentState === "WatchMode") {
+    stateRuntime.activateState("WatchMode", {
+      source: "media",
+      reason: "media_playing_video_watch_mode",
+      trigger: "media",
+      durationMs: watchBehaviorRuntime.laneDurationMs,
+      context: {
+        roamMode: latestShellState?.roaming?.mode || ROAMING_MODES.desktop,
+        windowId: roamState.inspectAnchor?.windowId || "unknown",
+        anchorKey: roamState.inspectAnchor?.key || "bottom_center",
+        watchBehavior: laneId,
+        ...(roamState.inspectAnchor?.sourceAppLabel
+          ? { sourceAppLabel: roamState.inspectAnchor.sourceAppLabel }
+          : {}),
+        ...(roamState.inspectAnchor?.titleLabel
+          ? { titleLabel: roamState.inspectAnchor.titleLabel }
+          : {}),
+      },
       visualOverrides: {
-        clip: "IdleReady",
-        direction: "Up",
+        clip: laneVisual.clip,
+        direction: laneVisual.direction,
       },
     });
   }
+  return laneVisual;
+}
+
+function startWatchLane(nowMs = Date.now()) {
+  const inspectAnchor = roamState.inspectAnchor;
+  if (!stateRuntime || !isMediaWatchInspectAnchor(inspectAnchor)) return false;
+  const foregroundContext = resolveForegroundWindowCandidate({
+    samplingAreas: getWatchBehaviorSamplingAreas(),
+    nowMs,
+  });
+  const target = resolveCurrentWatchTarget(foregroundContext);
+  if (!target.active) {
+    // Not playing / no foreground / sensor degraded: drop the lane, but keep
+    // the watch dwell itself (focus-hold logic below still governs watch exit).
+    resetWatchBehaviorRuntime(target.suppressionReason);
+    return false;
+  }
+  const selection = WATCH_BEHAVIOR_POLICY.pickNextWatchLane(watchBehaviorRuntime.lastLaneId, {
+    anchorWidthPx: target.bounds?.width || 0,
+    randomUnit: Math.random(),
+  });
+  const move =
+    selection.laneId === WATCH_BEHAVIOR_POLICY.WATCH_LANE_WINDOW_PERCH
+      ? null
+      : resolveWatchLaneMove(selection.laneId, { target, nowMs });
+
+  watchBehaviorRuntime.active = true;
+  watchBehaviorRuntime.windowKey = target.windowKey;
+  watchBehaviorRuntime.lastLaneId = watchBehaviorRuntime.laneId || selection.laneId;
+  watchBehaviorRuntime.laneId = selection.laneId;
+  watchBehaviorRuntime.laneIndex = selection.laneIndex;
+  watchBehaviorRuntime.laneActivatedAtMs = nowMs;
+  watchBehaviorRuntime.laneDurationMs = selection.durationMs;
+  watchBehaviorRuntime.movingUntilMs = 0;
+  watchBehaviorRuntime.reason =
+    selection.fallbackReason !== WATCH_BEHAVIOR_POLICY.WATCH_DECISION_REASONS.none
+      ? selection.fallbackReason
+      : watchBehaviorReasonForLane(selection.laneId);
+
+  if (move && move.distancePx > ROAM_ARRIVAL_THRESHOLD_PX) {
+    watchBehaviorLaneMove = move;
+    watchBehaviorRuntime.movingUntilMs = nowMs + WATCH_LANE_MOVING_TIMEOUT_MS;
+    roamState.clip = move.clip;
+    roamState.direction = move.direction;
+    roamState.x = move.fromWinX;
+    roamState.y = move.fromWinY;
+    roamState.lastStepMs = nowMs;
+    updateWatchLaneVisual(move.laneId, move.direction);
+  } else {
+    updateWatchLaneVisual(selection.laneId, "Up");
+  }
+  if (DIAGNOSTICS_ENABLED) {
+    logDiagnostics("watch-behavior-lane-start", {
+      laneId: selection.laneId,
+      windowKey: target.windowKey,
+      anchorKey: inspectAnchor?.key || "unknown",
+      durationMs: selection.durationMs,
+      moving: Boolean(move),
+      reason: watchBehaviorRuntime.reason,
+    });
+  }
   return true;
+}
+
+function stepWatchLaneMovement(nowMs) {
+  const move = watchBehaviorLaneMove;
+  if (!move) return;
+  if (!win || win.isDestroyed()) {
+    resetWatchBehaviorLaneMovement();
+    return;
+  }
+  const [winX, winY] = win.getPosition();
+  const dx = move.targetWinX - winX;
+  const dy = move.targetWinY - winY;
+  const remainingDistance = Math.hypot(dx, dy);
+  if (remainingDistance <= ROAM_ARRIVAL_THRESHOLD_PX || nowMs >= watchBehaviorRuntime.movingUntilMs) {
+    if (remainingDistance > ROAM_ARRIVAL_THRESHOLD_PX) {
+      applyWindowBounds(move.targetWinX, move.targetWinY);
+    }
+    const laneId = move.laneId;
+    resetWatchBehaviorLaneMovement();
+    watchBehaviorRuntime.movingUntilMs = 0;
+    roamState.x = move.targetWinX;
+    roamState.y = move.targetWinY;
+    roamState.clip = "Walk";
+    roamState.direction = "Up";
+    // Post-move settling: hold the perched pose (IdleReady, Up) so the lane
+    // visibly bounces back to the anchor before the next lane cycle.
+    updateWatchLaneVisual(WATCH_BEHAVIOR_POLICY.WATCH_LANE_WINDOW_PERCH, "Up");
+    emitMotionState({
+      velocityOverride: { vx: 0, vy: 0 },
+      collided: { x: false, y: false },
+      impact: { triggered: false, strength: 0 },
+    });
+    return;
+  }
+  // Integrate toward the target using the lane clip speed.
+  const dtSec = Math.max(0.001, Math.min(0.05, (nowMs - roamState.lastStepMs) / 1000));
+  roamState.lastStepMs = nowMs;
+  const stepDistance = Math.min(move.speedPxPerSec * dtSec, remainingDistance);
+  const moveX = (dx / remainingDistance) * stepDistance;
+  const moveY = (dy / remainingDistance) * stepDistance;
+  const velocityScale = remainingDistance > 0 ? move.speedPxPerSec / remainingDistance : 0;
+  const velocityOverride = {
+    vx: dx * velocityScale,
+    vy: dy * velocityScale,
+  };
+  const targetX = winX + moveX;
+  const targetY = winY + moveY;
+  const roamBounds =
+    roamState.roamBounds ||
+    (win && !win.isDestroyed()
+      ? getRoamBounds(
+          getWindowDisplay(win, getPetWindowSize()),
+          latestShellState?.roaming?.mode || ROAMING_MODES.desktop,
+          getRoamZoneLabel(latestShellState),
+          latestShellState?.roaming?.zoneRect || null
+        )
+      : null);
+  const petBounds = roamState.petBounds || getRoamPetBounds(nowMs);
+  const clamped = roamBounds
+    ? clampWindowPosition(targetX, targetY, roamBounds, petBounds)
+    : { x: targetX, y: targetY };
+  applyWindowBounds(clamped.x, clamped.y);
+  roamState.x = clamped.x;
+  roamState.y = clamped.y;
+  roamState.clip = move.clip;
+  roamState.direction = move.direction;
+  emitMotionState({
+    velocityOverride,
+    collided: {
+      x: Math.abs(targetX - clamped.x) > 0.001,
+      y: Math.abs(targetY - clamped.y) > 0.001,
+    },
+    impact: {
+      triggered: false,
+      strength: 0,
+    },
+  });
+}
+
+function getWatchBehaviorSamplingAreas() {
+  const areas = [];
+  if (roamState.roamBounds) areas.push(roamState.roamBounds);
+  if (win && !win.isDestroyed()) {
+    const display = getWindowDisplay(win, getPetWindowSize());
+    const clampArea = normalizeBoundsRect(getClampArea(display));
+    if (clampArea) areas.push(clampArea);
+    const fullBounds = normalizeBoundsRect(display?.bounds);
+    if (fullBounds) areas.push(fullBounds);
+  }
+  return areas.filter(Boolean);
+}
+
+// Advance the 14b lane state machine during an active media watch dwell.
+// Returns true when the watch dwell should keep holding (focus held),
+// or false when the current tick should proceed with normal completion logic.
+function advanceWatchBehaviorLanes(nowMs) {
+  if (!isMediaWatchInspectAnchor(roamState.inspectAnchor)) {
+    if (watchBehaviorRuntime.active || watchBehaviorLaneMove) {
+      resetWatchBehaviorRuntime(WATCH_BEHAVIOR_POLICY.WATCH_DECISION_REASONS.watchBehaviorIdle);
+    }
+    if (watchSessionRuntime.active || watchSessionRuntime.bored) {
+      resetWatchSessionRuntime("watch_session_reset");
+    }
+    return;
+  }
+  ensureWatchSessionStarted(nowMs);
+  // Bored sub-mode owns the visuals/motion while active.
+  if (watchSessionRuntime.bored) {
+    advanceBoredWatchLanes(nowMs);
+    return;
+  }
+  // In motion: integrate the lane move; it self-terminates on arrival.
+  if (watchBehaviorLaneMove) {
+    stepWatchLaneMovement(nowMs);
+    return;
+  }
+  // Not in motion: cycle lanes when the current lane expires.
+  if (
+    watchBehaviorRuntime.active &&
+    watchBehaviorRuntime.laneActivatedAtMs > 0 &&
+    watchBehaviorRuntime.laneDurationMs > 0 &&
+    nowMs >= watchBehaviorRuntime.laneActivatedAtMs + watchBehaviorRuntime.laneDurationMs
+  ) {
+    startWatchLane(nowMs);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 14b iteration: sticky watch session + Bored sub-mode.
+//
+// The media watch session lives as long as playback + focus hold. Once the
+// boredom interval elapses the pet flips into the Bored state and runs a
+// micro-BT of small restless beats (existing clips only). Exit happens on
+// explicit user action, playback stop, or a real focus loss — never on a
+// fixed dwell cap.
+// ---------------------------------------------------------------------------
+
+let watchSessionEvents = [];
+
+function recordWatchSessionEvent(event, nowMs = Date.now(), detail = "") {
+  const ts = Math.max(0, Math.round(Number(nowMs) || Date.now()));
+  watchSessionEvents.push({
+    event: String(event || "watch_session_event").slice(0, 48),
+    atMs: ts,
+    detail: String(detail || "").slice(0, 96),
+  });
+  if (watchSessionEvents.length > WATCH_SESSION_EVENT_RING_SIZE) {
+    watchSessionEvents = watchSessionEvents.slice(-WATCH_SESSION_EVENT_RING_SIZE);
+  }
+}
+
+function listWatchSessionEvents(nowMs = Date.now()) {
+  const safeNow = Math.max(0, Math.round(Number(nowMs) || Date.now()));
+  const live = watchSessionEvents.filter(
+    (entry) => Number(entry.atMs) > 0 && safeNow - Number(entry.atMs) <= WATCH_SESSION_EVENT_TTL_MS
+  );
+  watchSessionEvents = live.slice(-WATCH_SESSION_EVENT_RING_SIZE);
+  return [...live].reverse();
+}
+
+function resetWatchSessionRuntime(reason = "watch_session_reset") {
+  watchSessionRuntime.active = false;
+  watchSessionRuntime.startedAtMs = 0;
+  watchSessionRuntime.borednessDueAtMs = 0;
+  watchSessionRuntime.bored = false;
+  watchSessionRuntime.boredSinceMs = 0;
+  watchSessionRuntime.laneId = null;
+  watchSessionRuntime.laneActivatedAtMs = 0;
+  watchSessionRuntime.laneDurationMs = 0;
+  watchSessionRuntime.movement = null;
+  watchSessionRuntime.fidgetPauseUntilMs = 0;
+  if (DIAGNOSTICS_ENABLED) {
+    logDiagnostics("watch-session-reset", {
+      reason: typeof reason === "string" ? reason : "watch_session_reset",
+    });
+  }
+}
+
+function ensureWatchSessionStarted(nowMs) {
+  if (!isMediaWatchInspectAnchor(roamState.inspectAnchor)) return;
+  if (!watchSessionRuntime.active) {
+    watchSessionRuntime.startedAtMs = nowMs;
+    watchSessionRuntime.borednessDueAtMs = nowMs + resolveBorednessIntervalMs();
+    watchSessionRuntime.bored = false;
+    watchSessionRuntime.laneId = null;
+    watchSessionRuntime.active = true;
+    recordWatchSessionEvent("session_start", nowMs);
+    if (DIAGNOSTICS_ENABLED) {
+      logDiagnostics("watch-session-start", {
+        windowId: roamState.inspectAnchor?.windowId || "unknown",
+        boredomIntervalMs: resolveBorednessIntervalMs(),
+      });
+    }
+  }
+}
+
+function startBoredWatchMode(nowMs) {
+  watchSessionRuntime.bored = true;
+  watchSessionRuntime.boredSinceMs = nowMs;
+  watchSessionRuntime.laneId = null;
+  watchSessionRuntime.movement = null;
+  watchSessionRuntime.fidgetPauseUntilMs = 0;
+  // Playful engaged lanes are suspended while Bored owns the visuals.
+  resetWatchBehaviorRuntime(WATCH_BEHAVIOR_POLICY.WATCH_DECISION_REASONS.watchBoredomElapsed);
+  recordWatchSessionEvent("boredness_elapsed", nowMs);
+  if (DIAGNOSTICS_ENABLED) {
+    logDiagnostics("watch-session-bored", {
+      boredSinceMs: nowMs,
+      sessionAgeMs: nowMs - (watchSessionRuntime.startedAtMs || nowMs),
+    });
+  }
+}
+
+function resolveBoredAnchorBaseY() {
+  const anchorPoint = roamState.inspectAnchor?.point;
+  if (anchorPoint && Number.isFinite(Number(anchorPoint.y))) return Number(anchorPoint.y);
+  const [winX, winY] = win && !win.isDestroyed() ? win.getPosition() : [0, 0];
+  const petBounds = getRoamPetBounds();
+  return winY + (Number(petBounds.y) || 0) + (Number(petBounds.height) || 0) * 0.5;
+}
+
+function updateBoredWatchVisual(laneId, direction = "Up", movement = null) {
+  const laneVisual = WATCH_BEHAVIOR_POLICY.resolveBoredLaneVisual({ laneId, direction });
+  const visualOverrides = {
+    clip: laneVisual.clip,
+    direction: laneVisual.direction,
+  };
+  if (laneVisual.overlay) visualOverrides.overlay = laneVisual.overlay;
+  else visualOverrides.overlay = null;
+  stateRuntime.activateState("Bored", {
+    source: "media",
+    reason: "media_watch_bored",
+    trigger: "media",
+    durationMs: Math.max(1000, watchSessionRuntime.laneDurationMs || 3000),
+    context: {
+      roamMode: latestShellState?.roaming?.mode || ROAMING_MODES.desktop,
+      windowId: roamState.inspectAnchor?.windowId || "unknown",
+      anchorKey: roamState.inspectAnchor?.key || "bottom_center",
+      boredBehavior: laneVisual.laneId,
+      ...(roamState.inspectAnchor?.sourceAppLabel
+        ? { sourceAppLabel: roamState.inspectAnchor.sourceAppLabel }
+        : {}),
+      ...(roamState.inspectAnchor?.titleLabel ? { titleLabel: roamState.inspectAnchor.titleLabel } : {}),
+    },
+    visualOverrides,
+  });
+  if (movement && movement.targetX !== null && Number.isFinite(Number(movement.targetX))) {
+    roamState.clip = laneVisual.clip;
+    roamState.direction = laneVisual.direction;
+  }
+}
+
+function stepBoredWatchMovement(nowMs) {
+  const movement = watchSessionRuntime.movement;
+  if (!movement) return;
+  const [winX, winY] = win.getPosition();
+  const dx = Number(movement.targetX) - winX;
+  const dy = Number(movement.targetY) - winY;
+  const remainingDistance = Math.hypot(dx, dy);
+  if (remainingDistance <= ROAM_ARRIVAL_THRESHOLD_PX) {
+    updateBoredWatchVisual(WATCH_BEHAVIOR_POLICY.BORED_LANE_GLANCE, "Down");
+    watchSessionRuntime.movement = null;
+    watchSessionRuntime.fidgetPauseUntilMs =
+      nowMs + Math.round(BORED_FIDGET_PAUSE_MIN_MS + Math.random() * (BORED_FIDGET_PAUSE_MAX_MS - BORED_FIDGET_PAUSE_MIN_MS));
+    return;
+  }
+  const dtSec = Math.max(0.001, Math.min(0.05, (nowMs - (roamState.lastStepMs || nowMs)) / 1000));
+  roamState.lastStepMs = nowMs;
+  const stepDistance = Math.min((Number(movement.speedPxPerSec) || ROAM_WALK_SPEED_PX_PER_SEC) * dtSec, remainingDistance);
+  const moveX = (dx / remainingDistance) * stepDistance;
+  const moveY = (dy / remainingDistance) * stepDistance;
+  const velocityOverride = {
+    vx: dx * ((Number(movement.speedPxPerSec) || ROAM_WALK_SPEED_PX_PER_SEC) / remainingDistance),
+    vy: dy * ((Number(movement.speedPxPerSec) || ROAM_WALK_SPEED_PX_PER_SEC) / remainingDistance),
+  };
+  const targetX = winX + moveX;
+  const targetY = winY + moveY;
+  const petBounds = getRoamPetBounds(nowMs);
+  const roamBounds =
+    (win && !win.isDestroyed()
+      ? getRoamBounds(
+          getWindowDisplay(win, getPetWindowSize()),
+          latestShellState?.roaming?.mode || ROAMING_MODES.desktop,
+          getRoamZoneLabel(latestShellState),
+          latestShellState?.roaming?.zoneRect || null
+        )
+      : null) || null;
+  const clamped = roamBounds ? clampWindowPosition(targetX, targetY, roamBounds, petBounds) : { x: targetX, y: targetY };
+  applyWindowBounds(clamped.x, clamped.y);
+  roamState.x = clamped.x;
+  roamState.y = clamped.y;
+  emitMotionState({
+    velocityOverride,
+    collided: {
+      x: Math.abs(targetX - clamped.x) > 0.001,
+      y: Math.abs(targetY - clamped.y) > 0.001,
+    },
+    impact: { triggered: false, strength: 0 },
+  });
+}
+
+function advanceBoredWatchLanes(nowMs) {
+  if (!win || win.isDestroyed() || !stateRuntime) return;
+  const [winX, winY] = win.getPosition();
+  // Bounded glance beat in flight.
+  if (watchSessionRuntime.movement) {
+    stepBoredWatchMovement(nowMs);
+    return;
+  }
+  const laneExpired =
+    watchSessionRuntime.laneActivatedAtMs > 0 &&
+    watchSessionRuntime.laneDurationMs > 0 &&
+    nowMs >= watchSessionRuntime.laneActivatedAtMs + watchSessionRuntime.laneDurationMs;
+  const fidgetPaused =
+    watchSessionRuntime.fidgetPauseUntilMs > 0 &&
+    nowMs < watchSessionRuntime.fidgetPauseUntilMs &&
+    (watchSessionRuntime.laneId === WATCH_BEHAVIOR_POLICY.BORED_LANE_FIDGET ||
+      watchSessionRuntime.laneId === WATCH_BEHAVIOR_POLICY.BORED_LANE_GLANCE);
+  if (!laneExpired && !fidgetPaused) return;
+  if (!watchSessionRuntime.laneId) {
+    // First bored beat: always a short restless fidget.
+    watchSessionRuntime.laneId = WATCH_BEHAVIOR_POLICY.BORED_LANE_FIDGET;
+    watchSessionRuntime.laneActivatedAtMs = nowMs;
+    watchSessionRuntime.laneDurationMs = Math.round(
+      900 + Math.random() * 900
+    );
+    updateBoredWatchVisual(WATCH_BEHAVIOR_POLICY.BORED_LANE_FIDGET, "Down");
+    recordWatchSessionEvent("bored_lane_start", nowMs, watchSessionRuntime.laneId);
+    return;
+  }
+  const selection = WATCH_BEHAVIOR_POLICY.pickBoredLane(watchSessionRuntime.laneId, {
+    randomUnit: Math.random(),
+  });
+  watchSessionRuntime.laneId = selection.laneId;
+  watchSessionRuntime.laneActivatedAtMs = nowMs;
+  watchSessionRuntime.laneDurationMs = selection.durationMs;
+  watchSessionRuntime.movement = null;
+  watchSessionRuntime.fidgetPauseUntilMs = 0;
+  if (selection.laneId === WATCH_BEHAVIOR_POLICY.BORED_LANE_GLANCE) {
+    const petBounds = getRoamPetBounds(nowMs);
+    const currentPetScreenX = winX + (Number(petBounds.x) || 0) + (Number(petBounds.width) || 0) * 0.5;
+    const anchorBaseY = resolveBoredAnchorBaseY();
+    const glance = WATCH_BEHAVIOR_POLICY.resolveBoredGlanceMove({
+      petX: currentPetScreenX,
+      randomUnit: Math.random(),
+    });
+    const baseWinX = glance.fromX - (Number(petBounds.x) || 0) - (Number(petBounds.width) || 0) * 0.5;
+    const baseWinY = anchorBaseY - (Number(petBounds.y) || 0) - (Number(petBounds.height) || 0) * 0.5;
+    watchSessionRuntime.movement = {
+      targetX: baseWinX + (glance.targetX - glance.fromX),
+      targetY: baseWinY,
+      speedPxPerSec: ROAM_WALK_SPEED_PX_PER_SEC,
+    };
+    updateBoredWatchVisual(selection.laneId, glance.direction, watchSessionRuntime.movement);
+  } else if (selection.laneId === WATCH_BEHAVIOR_POLICY.BORED_LANE_REWATCH) {
+    watchSessionRuntime.fidgetPauseUntilMs = nowMs + selection.durationMs;
+    updateBoredWatchVisual(selection.laneId, "Up");
+  } else {
+    updateBoredWatchVisual(selection.laneId, selection.laneId === WATCH_BEHAVIOR_POLICY.BORED_LANE_SLEEP ? "Down" : "Down");
+  }
+  recordWatchSessionEvent("bored_lane_start", nowMs, selection.laneId);
 }
 
 function finishWindowInspectDwell(reason = "foreground_window_inspect_complete") {
@@ -5305,6 +6174,15 @@ function finishWindowInspectDwell(reason = "foreground_window_inspect_complete")
     ROAM_POLICY_DECISION_REASONS.foregroundWindowSoftInspectOnly;
   foregroundWindowRuntime.windowInspectAnchorLane = "none";
   foregroundWindowRuntime.windowInspectAnchorPoint = null;
+  resetWatchBehaviorRuntime(
+    reason === "media_watch_focus_released"
+      ? "media_watch_focus_released"
+      : WATCH_BEHAVIOR_POLICY.WATCH_DECISION_REASONS.watchBehaviorIdle
+  );
+  if (watchSessionRuntime.active || watchSessionRuntime.bored) {
+    recordWatchSessionEvent("session_end", Date.now(), reason);
+    resetWatchSessionRuntime(reason || "watch_session_reset");
+  }
   roamState.inspectAnchor = null;
   roamState.mediaWatchFocusMismatchSinceMs = 0;
   scheduleRoamDecision(reason, null, true, "rest");
@@ -5312,6 +6190,7 @@ function finishWindowInspectDwell(reason = "foreground_window_inspect_complete")
 }
 
 function finishRoamLeg(reason = "roam_leg_complete", nowMs = Date.now()) {
+  resetWatchBehaviorLaneMovement();
   if (roamState.phase === "moving" && roamState.destination) {
     const startX = Number.isFinite(Number(roamState.legStartX)) ? Number(roamState.legStartX) : Number(roamState.x);
     const startY = Number.isFinite(Number(roamState.legStartY)) ? Number(roamState.legStartY) : Number(roamState.y);
@@ -5375,6 +6254,18 @@ function stepRoam() {
 
   if (!shouldRoamAutonomously()) {
     cancelRoamMotion();
+    // 14b iteration: when the Bored watch state is active but the roam
+    // controller is not holding a media anchor (stale anchor, drag off,
+    // conversation hold), release the pet back to ambient Idle — never let
+    // Bored linger without a live media watch to be bored of.
+    if (
+      latestStateSnapshot?.currentState === "Bored" &&
+      latestStateSnapshot?.reason === "media_watch_bored" &&
+      !isMediaWatchInspectAnchor(roamState.inspectAnchor)
+    ) {
+      resetWatchSessionRuntime("bored_without_anchor");
+      enterAmbientRestState("media_watch_bored_expired");
+    }
     return;
   }
 
@@ -5397,6 +6288,8 @@ function stepRoam() {
         return;
       }
     }
+    // 14b: advance playful watch lane sequencing while media watch is live.
+    advanceWatchBehaviorLanes(nowMs);
     if (nowMs >= roamState.nextDecisionAtMs) {
       if (extendMediaWatchInspectDwell(nowMs)) {
         return;
@@ -5521,6 +6414,36 @@ function startRoamController() {
     clearInterval(roamTimer);
   }
   roamTimer = setInterval(stepRoam, ROAM_STEP_INTERVAL_MS);
+}
+
+// 14b iteration: keep every pet window pinned at the topmost always-on-top
+// level ("screen-saver" — above windowed apps AND fullscreen browser
+// video; exclusive-fullscreen D3D games remain above by OS policy). The
+// constructor flag alone uses the default level, which fullscreen video can
+// cover, so re-assert the level explicitly on a watchdog cadence.
+let alwaysOnTopWatchdogTimer = null;
+
+function reassertPetAlwaysOnTop() {
+  const targets = [];
+  if (win && !win.isDestroyed()) targets.push(win);
+  if (inventoryWin && !inventoryWin.isDestroyed()) targets.push(inventoryWin);
+  if (zoneSelectorWin && !zoneSelectorWin.isDestroyed()) targets.push(zoneSelectorWin);
+  for (const record of propWindows.values()) {
+    if (record?.window && !record.window.isDestroyed()) targets.push(record.window);
+  }
+  for (const target of targets) {
+    try {
+      target.setAlwaysOnTop(true, PET_ALWAYS_ON_TOP_LEVEL);
+    } catch {
+      // Best effort — some window states refuse level changes.
+    }
+  }
+}
+
+function startPetAlwaysOnTopWatchdog() {
+  if (alwaysOnTopWatchdogTimer) return;
+  reassertPetAlwaysOnTop();
+  alwaysOnTopWatchdogTimer = setInterval(reassertPetAlwaysOnTop, PET_ALWAYS_ON_TOP_REASSERT_MS);
 }
 
 function getDefaultPropWindowPosition(propId) {
@@ -9778,6 +10701,10 @@ async function pollLocalMediaState(options = {}) {
         (
           latestStateSnapshot?.currentState === "WatchMode" &&
           latestStateSnapshot?.reason === "media_playing_video_watch_mode"
+        ) ||
+        (
+          latestStateSnapshot?.currentState === "Bored" &&
+          latestStateSnapshot?.reason === "media_watch_bored"
         )
       ) &&
       stateRuntime
@@ -10842,6 +11769,7 @@ app.whenReady().then(async () => {
   initializeShellSurface();
   startRoamController();
   startProactiveConversationController();
+  startPetAlwaysOnTopWatchdog();
   physicsTimer = setInterval(stepFling, FLING_CONFIG.stepMs);
   cursorTimer = setInterval(emitCursorState, CURSOR_EMIT_INTERVAL_MS);
   initializeExtensionPackRuntime();

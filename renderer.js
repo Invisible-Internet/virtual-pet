@@ -3484,6 +3484,19 @@ function draw() {
       layer.draw(ctx, transform, layer);
     }
   }
+  // 14b iteration: Bored sub-mode reads as "dimmed out of it" — a mild
+  // desaturation over the character only (procedural stopgap until real
+  // boredom sheets exist). Applied per-frame via ctx.filter where supported.
+  if (isCharacterDesaturated()) {
+    const filterSupported = typeof ctx.filter === "string";
+    if (filterSupported) {
+      ctx.filter = BORED_CHAR_FILTER;
+    }
+    drawBoredTintOverlay(ctx);
+    if (filterSupported) {
+      ctx.filter = "none";
+    }
+  }
   drawBehaviorOverlay(ctx, latestStateSnapshot, nowMs);
   drawShellWardrobeOverlay(ctx);
   drawTalkFeedback(ctx, nowMs);
@@ -3643,6 +3656,29 @@ function drawBehaviorOverlay(context, snapshot, nowMs) {
   context.restore();
 }
 
+// 14b iteration: Bored sub-mode reads as "dimmed out of it" — a mild
+// desaturation over the character (procedural stopgap until real boredom
+// sheets exist; same existing directional clips, slightly muted).
+const BORED_CHAR_FILTER = "saturate(0.55) brightness(0.96)";
+
+function isCharacterDesaturated() {
+  return Boolean(
+    latestStateSnapshot?.currentState === "Bored" &&
+      latestStateSnapshot?.reason === "media_watch_bored"
+  );
+}
+
+function drawBoredTintOverlay(context) {
+  const bounds = latestVisibleBounds || getDesignVisualBounds();
+  context.save();
+  context.beginPath();
+  context.rect(0, 0, canvas.width, canvas.height);
+  context.clip();
+  context.fillStyle = "rgba(70, 96, 140, 0.14)";
+  context.fillRect(bounds.x, bounds.y, bounds.width, bounds.height);
+  context.restore();
+}
+
 function drawShellWardrobeOverlay(context) {
   if (!latestShellState?.wardrobe?.hasHeadphones) return;
   if (latestStateSnapshot?.visual?.overlay === "headphones") return;
@@ -3667,9 +3703,14 @@ function drawBehaviorStateBadge(context) {
 
   const bounds = latestVisibleBounds || getDesignVisualBounds();
   const primaryText = getBehaviorStateLabel();
-  const secondaryText = snapshot.visualFallbackUsed
-    ? "fallback"
-    : snapshot.visual?.overlay || snapshot.visual?.clip || "state";
+  const boredSubtext =
+    snapshot.currentState === "Bored" && snapshot.context?.boredBehavior
+      ? snapshot.context.boredBehavior
+      : null;
+  const secondaryText = boredSubtext ||
+    (snapshot.visualFallbackUsed
+      ? "fallback"
+      : snapshot.visual?.overlay || snapshot.visual?.clip || "state");
 
   context.save();
   context.font = "bold 12px Georgia";

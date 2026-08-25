@@ -84,6 +84,20 @@
       }
     },
     {
+      "id": "Bored",
+      "kind": "simple",
+      "priority": 22,
+      "visual": {
+        "clip": "IdleReady",
+        "fallbackClip": "IdleReady",
+        "label": "bored"
+      },
+      "description": {
+        "doingText": "I am stuck in the boring part of the video.",
+        "readingText": "I have watched enough to count the boring bits."
+      }
+    },
+    {
       "id": "Sleep",
       "kind": "simple",
       "priority": 50,

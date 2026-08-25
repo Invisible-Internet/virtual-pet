@@ -313,6 +313,61 @@ function testFreshRssReadingState() {
   assertEqual(snapshot.currentState, "Idle", "FreshRSS reading should return to Idle after expiry");
 }
 
+function testMediaWatchModeLaneVisualOverrides() {
+  const clock = createClock(6000);
+  const runtime = createRuntime(clock);
+  runtime.start();
+
+  // 14b: watch dwell entries and focus-hold re-activations carry lane-driven
+  // visual overrides (Walk/Run/IdleReady) on top of WatchMode. Re-activating
+  // the same state must not reset the clip, and the state must hold while
+  // the dwell duration is alive.
+  let snapshot = runtime.activateState("WatchMode", {
+    source: "media",
+    reason: "media_playing_video_watch_mode",
+    durationMs: 30000,
+    visualOverrides: {
+      clip: "Walk",
+      direction: "Left",
+    },
+  });
+  assertEqual(snapshot.currentState, "WatchMode", "media watch mode should activate");
+  assertEqual(snapshot.visual.clip, "Walk", "patrol lane clip should apply to WatchMode");
+  assertEqual(snapshot.visual.direction, "Left", "patrol lane direction should apply to WatchMode");
+
+  clock.advance(2000);
+  snapshot = runtime.tick(clock.now());
+  assertEqual(snapshot.currentState, "WatchMode", "watch mode should hold well before expiry");
+  assertEqual(snapshot.visual.clip, "Walk", "walk clip should survive ticks within the dwell");
+
+  // Focus-hold extension re-activates the same state with the next lane clip.
+  snapshot = runtime.activateState("WatchMode", {
+    source: "media",
+    reason: "media_playing_video_watch_mode",
+    durationMs: 12000,
+    visualOverrides: {
+      clip: "Run",
+      direction: "Right",
+    },
+  });
+  assertEqual(snapshot.currentState, "WatchMode", "extended watch dwell should stay in WatchMode");
+  assertEqual(snapshot.visual.clip, "Run", "run-bounce lane clip should re-apply on extension");
+  assertEqual(snapshot.visual.direction, "Right", "run-bounce lane direction should re-apply on extension");
+
+  // Perch settling after a lane move returns the resting pose.
+  snapshot = runtime.activateState("WatchMode", {
+    source: "media",
+    reason: "media_playing_video_watch_mode",
+    durationMs: 12000,
+    visualOverrides: {
+      clip: "IdleReady",
+      direction: "Up",
+    },
+  });
+  assertEqual(snapshot.visual.clip, "IdleReady", "perch lane should settle WatchMode back to IdleReady");
+  assertEqual(snapshot.currentState, "WatchMode", "perch lane re-activation should keep WatchMode active");
+}
+
 function run() {
   testStartupState();
   testReadingState();
@@ -325,6 +380,7 @@ function run() {
   testMusicStateRespectsHigherPriorityState();
   testMusicDanceDurationOverride();
   testFreshRssReadingState();
+  testMediaWatchModeLaneVisualOverrides();
   console.log("[state-runtime] checks passed");
 }
 

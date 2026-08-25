@@ -21,6 +21,12 @@ const {
   DEFAULT_OBSIDIAN_VAULT_PATH,
 } = require("./memory-pipeline");
 
+// 14b iteration: how long continuous media watch stays "engaged" before the
+// Bored state takes over (boredness timer). Operator-tunable in Settings.
+const DEFAULT_BEHAVIOR_BOREDOM_INTERVAL_MS = 150000;
+const MIN_BEHAVIOR_BOREDOM_INTERVAL_MS = 30000;
+const MAX_BEHAVIOR_BOREDOM_INTERVAL_MS = 3600000;
+
 const OPENCLAW_TRANSPORTS = Object.freeze({
   stub: "stub",
   http: "http",
@@ -260,6 +266,9 @@ function buildDefaultSettings(projectRoot) {
       openClawWorkspaceRoot: null,
       obsidianVaultRoot: DEFAULT_OBSIDIAN_VAULT_PATH,
     },
+    behavior: {
+      boredomIntervalMs: DEFAULT_BEHAVIOR_BOREDOM_INTERVAL_MS,
+    },
     roaming: {
       mode: ROAMING_MODES.desktop,
       zone: DEFAULT_ROAMING_ZONE,
@@ -326,6 +335,14 @@ function normalizeSettings(rawSettings, { projectRoot, env, warnings, errors }) 
   normalized.roaming.zone =
     toOptionalString(roamingRaw.zone, normalized.roaming.zone) || DEFAULT_ROAMING_ZONE;
   normalized.roaming.zoneRect = normalizeZoneRect(roamingRaw.zoneRect);
+
+  const behaviorRaw = raw.behavior && typeof raw.behavior === "object" ? raw.behavior : {};
+  normalized.behavior.boredomIntervalMs = toBoundedInteger(
+    behaviorRaw.boredomIntervalMs,
+    normalized.behavior.boredomIntervalMs,
+    MIN_BEHAVIOR_BOREDOM_INTERVAL_MS,
+    MAX_BEHAVIOR_BOREDOM_INTERVAL_MS
+  );
 
   const uiRaw = raw.ui && typeof raw.ui === "object" ? raw.ui : {};
   normalized.ui.diagnosticsEnabled = toBoolean(
@@ -615,6 +632,17 @@ function applyEnvOverrides(settings, env, sourceMap) {
       toBoolean(env.PET_DIALOG_ALWAYS_SHOW_BUBBLE, next.dialog.alwaysShowBubble)
     );
   }
+  if (Object.prototype.hasOwnProperty.call(env, "PET_BOREDNESS_INTERVAL_MS")) {
+    set(
+      "behavior.boredomIntervalMs",
+      toBoundedInteger(
+        env.PET_BOREDNESS_INTERVAL_MS,
+        next.behavior.boredomIntervalMs,
+        MIN_BEHAVIOR_BOREDOM_INTERVAL_MS,
+        MAX_BEHAVIOR_BOREDOM_INTERVAL_MS
+      )
+    );
+  }
   if (Object.prototype.hasOwnProperty.call(env, "PET_SPOTIFY_ENABLED")) {
     set("integrations.spotify.enabled", toBoolean(env.PET_SPOTIFY_ENABLED, next.integrations.spotify.enabled));
   }
@@ -791,6 +819,9 @@ function persistRuntimeSettingsPatch({ app, projectRoot, patch } = {}) {
 module.exports = {
   DEFAULT_CHARACTER_HITBOX_SCALE_PERCENT,
   DEFAULT_CHARACTER_SCALE_PERCENT,
+  DEFAULT_BEHAVIOR_BOREDOM_INTERVAL_MS,
+  MAX_BEHAVIOR_BOREDOM_INTERVAL_MS,
+  MIN_BEHAVIOR_BOREDOM_INTERVAL_MS,
   DEFAULT_ROAMING_ZONE,
   KNOWN_ACCESSORY_IDS,
   KNOWN_QUICK_PROP_IDS,
