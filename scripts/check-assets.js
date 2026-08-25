@@ -24,11 +24,45 @@ const REQUIRED_STATES = Object.freeze([
   "Roll",
   "Grabbed",
 ]);
+// 14b slice 3: hue-shifted placeholder states (dev art until bespoke sheets
+// land; each must resolve through the same direction/manifest pipeline).
+const REQUIRED_PLACEHOLDER_STATES = Object.freeze([
+  "Pace",
+  "Sleep",
+  "Fidget",
+  "Sit",
+  "Stand",
+]);
 
 function asPositiveInt(value, fallback) {
   const numeric = Number(value);
   if (!Number.isFinite(numeric) || numeric <= 0) return fallback;
   return Math.max(1, Math.round(numeric));
+}
+
+// Read a PNG's pixel width/height straight from the IHDR chunk so the
+// row-stacked sheet layout can be validated without any image dependency.
+// PNG: 8-byte signature, then IHDR (length:4 + "IHDR":4 + width:4 + height:4,
+// big-endian). Returns null if the file is missing or not a PNG.
+function readPngDimensions(filePath) {
+  if (!fs.existsSync(filePath)) return null;
+  const buffer = Buffer.alloc(24);
+  let handle = null;
+  try {
+    handle = fs.openSync(filePath, "r");
+    const bytesRead = fs.readSync(handle, buffer, 0, 24, 0);
+    if (bytesRead < 24) return null;
+  } finally {
+    if (handle) fs.closeSync(handle);
+  }
+  const signature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+  for (let i = 0; i < 8; i += 1) {
+    if (buffer[i] !== signature[i]) return null;
+  }
+  const width = buffer.readUInt32BE(16);
+  const height = buffer.readUInt32BE(20);
+  if (!width || !height) return null;
+  return { width, height };
 }
 
 function fail(message) {
@@ -110,11 +144,48 @@ function checkCharacter(characterDir) {
   for (const requiredState of REQUIRED_STATES) {
     validateState(characterId, requiredState, manifest.states[requiredState], cell);
   }
+  for (const requiredState of REQUIRED_PLACEHOLDER_STATES) {
+    validateState(characterId, requiredState, manifest.states[requiredState], cell);
+  }
 
+  const sheetLayout = manifest.sheetLayout === "row_per_direction" ? "row_per_direction" : null;
   const missingFiles = [];
   for (const [stateName, state] of Object.entries(manifest.states)) {
+    const pattern = state.sheetPattern;
+    if (sheetLayout === "row_per_direction") {
+      // One file per state; each direction occupies its own row (row index =
+      // direction index, S-first clockwise). Frames run left-to-right within
+      // the row, wrapping to extra rows per direction when frameCount exceeds
+      // columns.
+      if (/\{dir\}/.test(pattern)) {
+        fail(
+          `[${characterId}] state "${stateName}" row_per_direction sheetPattern must not contain "{dir}".`
+        );
+      }
+      const fileName = pattern.replace(/\{state\}/g, stateName);
+      const filePath = path.join(characterDir, fileName);
+      if (!fs.existsSync(filePath)) {
+        missingFiles.push(path.relative(PROJECT_ROOT, filePath).replace(/\\/g, "/"));
+        continue;
+      }
+      const dims = readPngDimensions(filePath);
+      if (!dims) {
+        fail(`[${characterId}] state "${stateName}" sheet is not a readable PNG.`);
+      }
+      const rowsPerDirection = Math.ceil(asPositiveInt(state.frameCount, 0) / asPositiveInt(state.columns, 1));
+      const minWidth = asPositiveInt(state.columns, 1) * cell.width;
+      const minHeight = REQUIRED_DIRECTIONS.length * rowsPerDirection * cell.height;
+      if (dims.width < minWidth || dims.height < minHeight) {
+        fail(
+          `[${characterId}] state "${stateName}" sheet is ${dims.width}x${dims.height}, ` +
+            `expected at least ${minWidth}x${minHeight} (${REQUIRED_DIRECTIONS.length} direction rows x ${rowsPerDirection} frame row(s)).`
+        );
+      }
+      continue;
+    }
+
     for (const direction of REQUIRED_DIRECTIONS) {
-      const fileName = state.sheetPattern
+      const fileName = pattern
         .replace(/\{dir\}/g, direction)
         .replace(/\{state\}/g, stateName);
       const filePath = path.join(characterDir, fileName);

@@ -1,6 +1,6 @@
 # D08 Acceptance Smoke Report
 
-- Generated: 2026-08-25T03:02:38.332Z
+- Generated: 2026-08-25T07:35:13.422Z
 - Runner: Codex automated smoke
 - Summary: 29/29 automated checks passed
 
@@ -36,6 +36,6 @@
 | D14ab-active-window-avoidance | 14ab-active-window-avoidance | passed | `node scripts/check-roam-policy.js` | `[roam-policy] checks passed` |
 | D14b-event-driven-watch-behavior | 14b-event-driven-watch-behavior | passed | `node scripts/check-watch-behavior-policy.js` | `[watch-behavior-policy] checks passed` |
 | Layout-assets | core-renderer-assets | passed | `node scripts/check-layout.js` | `layout checks passed` |
-| Sprite-assets | core-renderer-assets | passed | `node scripts/check-assets.js` | `[assets] girl: manifest OK (7 states)
+| Sprite-assets | core-renderer-assets | passed | `node scripts/check-assets.js` | `[assets] girl: manifest OK (12 states)
 [assets] checks passed` |
 

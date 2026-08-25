@@ -613,6 +613,8 @@ const watchSessionRuntime = {
   laneDurationMs: 0,
   movement: null, // { targetWinX, targetWinY, speedPxPerSec } for glance beats
   fidgetPauseUntilMs: 0,
+  rewatchBeat: 0,
+  laneVisual: null, // frozen per-beat visual { clip, direction, overlay }
 };
 
 const PET_LAYOUT = computePetLayout(BASE_LAYOUT);
@@ -783,6 +785,9 @@ function readAnimationManifest(characterId) {
     version: asPositiveInteger(raw?.version, 1),
     characterId,
     directions,
+    // 14b slice 3: row-stacked sheet marker (one file per state, one row per
+    // direction); carried through so the renderer can resolve direction rows.
+    sheetLayout: raw?.sheetLayout === "row_per_direction" ? "row_per_direction" : null,
     cell,
     pivotPx: {
       x: Math.max(0, Math.min(cell.width, asFiniteNumber(raw?.pivotPx?.x, Math.round(cell.width / 2)))),
@@ -5304,7 +5309,10 @@ function beginRoamLeg(nowMs = Date.now()) {
   roamState.roamBounds = summarizeBounds(roamBounds);
   roamState.petBounds = summarizeBounds(petBounds);
   roamState.speedPxPerSec = shouldRun ? ROAM_RUN_SPEED_PX_PER_SEC : ROAM_WALK_SPEED_PX_PER_SEC;
-  roamState.clip = shouldRun ? "Run" : "Walk";
+  // 14b slice 3: ambient variety — ~15% of walking legs use the placeholder
+  // Pace clip (same walking speed/locomotion; visually distinct sheet) so
+  // long sessions don't repeat one walk palette on every leg.
+  roamState.clip = shouldRun ? "Run" : Math.random() < 0.15 ? "Pace" : "Walk";
   roamState.direction = direction;
   roamState.x = winX;
   roamState.y = winY;
@@ -5396,6 +5404,9 @@ function beginWindowInspectDwell(nowMs = Date.now()) {
     reason: stateReason,
     trigger: stateTrigger,
     durationMs: dwellMs,
+    // 14b slice 3: lane-owned watch — park until the lane machine or an
+    // external exit re-activates (no self-expire to Idle mid-watch).
+    holdUntilReactivated: true,
     context: {
       roamMode: latestShellState?.roaming?.mode || ROAMING_MODES.desktop,
       windowId: inspectAnchor.windowId || "unknown",
@@ -5542,12 +5553,15 @@ function extendMediaWatchInspectDwell(nowMs = Date.now()) {
   const isBored = Boolean(watchSessionRuntime.bored);
   let visualClip = "IdleReady";
   let visualDirection = "Up";
+  let visualOverlay = null;
   if (isBored) {
-    const boredLaneVisual = WATCH_BEHAVIOR_POLICY.resolveBoredLaneVisual({
-      laneId: watchSessionRuntime.laneId || WATCH_BEHAVIOR_POLICY.BORED_LANE_FIDGET,
-    });
-    visualClip = boredLaneVisual.clip;
-    visualDirection = boredLaneVisual.direction;
+    // 14b slice 3: read the FROZEN per-beat visual (set when the beat was
+    // started). Re-resolving here would swap rewatch clips mid-dwell and
+    // ignore the beat's chosen direction.
+    const boredLaneVisual = watchSessionRuntime.laneVisual;
+    visualClip = boredLaneVisual?.clip || "Fidget";
+    visualDirection = boredLaneVisual?.direction || "Down";
+    visualOverlay = boredLaneVisual?.overlay || null;
   } else {
     const activeLaneMove = watchBehaviorLaneMove;
     const activeLaneVisual =
@@ -5572,15 +5586,15 @@ function extendMediaWatchInspectDwell(nowMs = Date.now()) {
       clip: visualClip,
       direction: visualDirection,
     };
-    const boredLaneVisual = isBored
-      ? WATCH_BEHAVIOR_POLICY.resolveBoredLaneVisual({ laneId: watchSessionRuntime.laneId || WATCH_BEHAVIOR_POLICY.BORED_LANE_FIDGET })
-      : null;
-    if (boredLaneVisual?.overlay) visualOverrides.overlay = boredLaneVisual.overlay;
+    if (visualOverlay) visualOverrides.overlay = visualOverlay;
     stateRuntime.activateState(stateId, {
       source: typeof inspectAnchor.stateSource === "string" ? inspectAnchor.stateSource : "media",
       reason: currentReason,
       trigger: "media",
       durationMs: extensionMs,
+      // 14b slice 3: hold loop parks the state; exit is owned by the media
+      // session logic (focus loss, playback stop, user action).
+      holdUntilReactivated: true,
       context: {
         roamMode: latestShellState?.roaming?.mode || ROAMING_MODES.desktop,
         windowId: inspectAnchor.windowId || "unknown",
@@ -5725,6 +5739,8 @@ function updateWatchLaneVisual(laneId, direction = "Up") {
       reason: "media_playing_video_watch_mode",
       trigger: "media",
       durationMs: watchBehaviorRuntime.laneDurationMs,
+      // 14b slice 3: lane-owned activation — do not self-expire mid-lane.
+      holdUntilReactivated: true,
       context: {
         roamMode: latestShellState?.roaming?.mode || ROAMING_MODES.desktop,
         windowId: roamState.inspectAnchor?.windowId || "unknown",
@@ -5976,6 +5992,8 @@ function resetWatchSessionRuntime(reason = "watch_session_reset") {
   watchSessionRuntime.laneDurationMs = 0;
   watchSessionRuntime.movement = null;
   watchSessionRuntime.fidgetPauseUntilMs = 0;
+  watchSessionRuntime.laneVisual = null;
+  watchSessionRuntime.rewatchBeat = 0;
   if (DIAGNOSTICS_ENABLED) {
     logDiagnostics("watch-session-reset", {
       reason: typeof reason === "string" ? reason : "watch_session_reset",
@@ -6005,6 +6023,8 @@ function startBoredWatchMode(nowMs) {
   watchSessionRuntime.bored = true;
   watchSessionRuntime.boredSinceMs = nowMs;
   watchSessionRuntime.laneId = null;
+  watchSessionRuntime.laneVisual = null;
+  watchSessionRuntime.rewatchBeat = 0;
   watchSessionRuntime.movement = null;
   watchSessionRuntime.fidgetPauseUntilMs = 0;
   // Playful engaged lanes are suspended while Bored owns the visuals.
@@ -6026,8 +6046,7 @@ function resolveBoredAnchorBaseY() {
   return winY + (Number(petBounds.y) || 0) + (Number(petBounds.height) || 0) * 0.5;
 }
 
-function updateBoredWatchVisual(laneId, direction = "Up", movement = null) {
-  const laneVisual = WATCH_BEHAVIOR_POLICY.resolveBoredLaneVisual({ laneId, direction });
+function updateBoredWatchVisual(laneVisual, movement = null) {
   const visualOverrides = {
     clip: laneVisual.clip,
     direction: laneVisual.direction,
@@ -6039,6 +6058,10 @@ function updateBoredWatchVisual(laneId, direction = "Up", movement = null) {
     reason: "media_watch_bored",
     trigger: "media",
     durationMs: Math.max(1000, watchSessionRuntime.laneDurationMs || 3000),
+    // 14b slice 3: lane-owned Bored beat — park instead of self-expiring to
+    // Idle (the Bored -> Idle -> Bored churn fix). The lane machine
+    // re-activates on its own cadence; exits are owned by session logic.
+    holdUntilReactivated: true,
     context: {
       roamMode: latestShellState?.roaming?.mode || ROAMING_MODES.desktop,
       windowId: roamState.inspectAnchor?.windowId || "unknown",
@@ -6057,6 +6080,22 @@ function updateBoredWatchVisual(laneId, direction = "Up", movement = null) {
   }
 }
 
+// 14b slice 3: freeze the chosen visual once per beat (rewatch alternates
+// Sit/Stand on deterministic beat parity). The 12s inspect-extension path
+// then reads this frozen visual instead of re-resolving from laneId, so a
+// beat can never swap clips mid-dwell.
+function applyBoredLaneVisual(laneId, direction = "Down", movement = null) {
+  watchSessionRuntime.laneVisual = WATCH_BEHAVIOR_POLICY.resolveBoredLaneVisual({
+    laneId,
+    direction,
+    rewatchBeat: watchSessionRuntime.rewatchBeat || 0,
+  });
+  updateBoredWatchVisual(watchSessionRuntime.laneVisual, movement);
+  if (laneId === WATCH_BEHAVIOR_POLICY.BORED_LANE_REWATCH) {
+    watchSessionRuntime.rewatchBeat = (watchSessionRuntime.rewatchBeat || 0) + 1;
+  }
+}
+
 function stepBoredWatchMovement(nowMs) {
   const movement = watchSessionRuntime.movement;
   if (!movement) return;
@@ -6065,7 +6104,7 @@ function stepBoredWatchMovement(nowMs) {
   const dy = Number(movement.targetY) - winY;
   const remainingDistance = Math.hypot(dx, dy);
   if (remainingDistance <= ROAM_ARRIVAL_THRESHOLD_PX) {
-    updateBoredWatchVisual(WATCH_BEHAVIOR_POLICY.BORED_LANE_GLANCE, "Down");
+    applyBoredLaneVisual(WATCH_BEHAVIOR_POLICY.BORED_LANE_GLANCE, "Down");
     watchSessionRuntime.movement = null;
     watchSessionRuntime.fidgetPauseUntilMs =
       nowMs + Math.round(BORED_FIDGET_PAUSE_MIN_MS + Math.random() * (BORED_FIDGET_PAUSE_MAX_MS - BORED_FIDGET_PAUSE_MIN_MS));
@@ -6125,13 +6164,16 @@ function advanceBoredWatchLanes(nowMs) {
       watchSessionRuntime.laneId === WATCH_BEHAVIOR_POLICY.BORED_LANE_GLANCE);
   if (!laneExpired && !fidgetPaused) return;
   if (!watchSessionRuntime.laneId) {
-    // First bored beat: always a short restless fidget.
+    // First bored beat: always a short restless fidget (loop-cadence dwell).
+    const cadence = WATCH_BEHAVIOR_POLICY.BORED_LANE_CADENCE[
+      WATCH_BEHAVIOR_POLICY.BORED_LANE_FIDGET
+    ];
     watchSessionRuntime.laneId = WATCH_BEHAVIOR_POLICY.BORED_LANE_FIDGET;
     watchSessionRuntime.laneActivatedAtMs = nowMs;
-    watchSessionRuntime.laneDurationMs = Math.round(
-      900 + Math.random() * 900
-    );
-    updateBoredWatchVisual(WATCH_BEHAVIOR_POLICY.BORED_LANE_FIDGET, "Down");
+    watchSessionRuntime.laneDurationMs =
+      WATCH_BEHAVIOR_POLICY.selectLoops(cadence.loopsMin, cadence.loopsMax, 0.3) *
+      WATCH_BEHAVIOR_POLICY.loopDurationMs("Fidget");
+    applyBoredLaneVisual(WATCH_BEHAVIOR_POLICY.BORED_LANE_FIDGET, "Down");
     recordWatchSessionEvent("bored_lane_start", nowMs, watchSessionRuntime.laneId);
     return;
   }
@@ -6158,12 +6200,15 @@ function advanceBoredWatchLanes(nowMs) {
       targetY: baseWinY,
       speedPxPerSec: ROAM_WALK_SPEED_PX_PER_SEC,
     };
-    updateBoredWatchVisual(selection.laneId, glance.direction, watchSessionRuntime.movement);
+    applyBoredLaneVisual(selection.laneId, glance.direction, watchSessionRuntime.movement);
   } else if (selection.laneId === WATCH_BEHAVIOR_POLICY.BORED_LANE_REWATCH) {
     watchSessionRuntime.fidgetPauseUntilMs = nowMs + selection.durationMs;
-    updateBoredWatchVisual(selection.laneId, "Up");
+    applyBoredLaneVisual(selection.laneId, "Up");
   } else {
-    updateBoredWatchVisual(selection.laneId, selection.laneId === WATCH_BEHAVIOR_POLICY.BORED_LANE_SLEEP ? "Down" : "Down");
+    applyBoredLaneVisual(
+      selection.laneId,
+      selection.laneId === WATCH_BEHAVIOR_POLICY.BORED_LANE_SLEEP ? "Down" : "Down"
+    );
   }
   recordWatchSessionEvent("bored_lane_start", nowMs, selection.laneId);
 }

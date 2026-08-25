@@ -152,6 +152,73 @@ defaults ("Let's go with those defaults"):
   `session_end` in `Behavior Runtime` detail (closes the
   "slides left/right with no words" blind spot).
 
+## Operator Feedback Spec Delta (2026-08-25, third review — Bored churn + sheet restructure)
+
+A second field-test pass surfaced one runtime bug and raised a set of
+asset-pipeline changes; all were approved into this deliverable's iteration
+(not new deliverables):
+
+Runtime bug (regression from slice 2):
+- "Bored played the same animation the whole time" with log
+  `Bored -> Idle -> Bored -> Idle -> Bored ...`
+- Root cause: lane-owned `Bored` re-activations carried a
+  `durationMs` (~3s beat dwell) which the state-runtime turned into a
+  self-expiry timer; the Bored catalog entry has no duration and no
+  `onCompleteStateId`, so each expiry fell to the default state (`Idle`),
+  and the lane machine then re-activated Bored — a ~3s flicker loop.
+  WatchMode had the same structural hazard (less visible because the 12s
+  extension also re-asserted the state).
+- Fix contract: new `holdUntilReactivated` activation flag in the state
+  runtime — when set, the state timer parks (no next transition) and exit
+  is owned exclusively by the lane machine / session logic. All
+  lane-owned activations (WatchMode dwell + extensions, Bored beats) now
+  pass it. Non-hold activations keep duration semantics (verified by
+  regression test: held Bored survives past its dwell; bare Bored still
+  expires to Idle).
+- Second half of the symptom: the 12s extension pass RE-RESOLVED the bored
+  visual from `laneId` each tick, so beats swapped clips mid-dwell and
+  rewatch always showed the same initial clip. Fix: freeze the chosen
+  per-beat visual in `watchSessionRuntime.laneVisual` at beat start; the
+  extension path reads the frozen value.
+
+Lane cadence (both WatchMode and Bored):
+- Dwell is no longer a fixed ms window. The cadence engine draws an integer
+  loop count per lane (`loopsMin`..`loopsMax`, deterministic from a
+  decorrelated unit) and dwell = loops × clip-loop-duration (frameCount/fps
+  table kept in sync with the manifest). Watch: perch 1–3, patrol 2–5,
+  run-bounce 3–8 loops. Bored: fidget 2–4, glance 2–5, rewatch 1–3,
+  pace 2–5, sleep 4–10 loops.
+
+Sprite sheet restructure (14b slice 3, operator-requested):
+- All 7 core states converted from 8 per-direction files to ONE
+  row-stacked sheet each: `Girl_{State}.png`, 8 rows (one per direction,
+  standard sprite-sheet order — South first / clockwise, matching the
+  manifest `directions`), frames left-to-right within the row.
+- Manifest v2: top-level `sheetLayout: "row_per_direction"`; per-state
+  `columns` replaced with actual frame counts; loader
+  (`renderer-sprite-runtime.js`) resolves `frameY` with the direction-row
+  offset when the marker is present; legacy per-direction layout still
+  parses for other characters.
+- Five placeholder states created from existing clips with a hue-rotate +
+  saturation lift (duotone tinting rejected — the character's orange
+  jacket swallows orange tints): `Pace` ← Walk (+160, cyan), `Sleep` ←
+  Roll (+250, purple, keeps `sleepZ`), `Fidget` ← Walk (+35, yellow),
+  `Sit` ← IdleReady (+100, green), `Stand` ← IdleReady (+190, teal).
+  Builder: `scripts/build-stacked-sheets.py` (PIL+numpy, `--keep-old` for
+  dry comparison). These are drop-in dev art until bespoke sheets land.
+- Bored beats now map to dedicated clips (fidget/glance/rewatch/pace/
+  sleep); rewatch alternates Sit/Stand on deterministic beat parity.
+  Per-frame `ctx.filter` desaturation retired (tints baked into the
+  sheets). ~15% of ambient walk legs use `Pace` for variety.
+- `check-assets.js` now layout-aware (PNG IHDR dimension validation per
+  stacked sheet) and requires the 5 placeholder states.
+
+Deferred (explicitly agreed): 16-direction system — deferred until the
+bespoke-art pipeline is settled (2D art makes the 8 new 2D.5 views awkward
+to author; 3D export makes it natural). Documented for a future gated
+deliverable; the direction order adopted here is already the extension
+base for it.
+
 ## Implementation Slice (Mandatory)
 - First slice shipped (Spec Gate passed `2026-08-24`; Build Gate passed `2026-08-24`):
   - new pure policy module `watch-behavior-policy.js`:
@@ -256,12 +323,15 @@ defaults ("Let's go with those defaults"):
 ## Visible App Outcome
 - Visible app/runtime change delivered: media watch dwell now runs playful watch
   behavior lanes (perch/patrol/run-bounce) with Status visibility; second slice
-  delivers sticky watch + the Bored state (fidget/glance/sleep/rewatch with
-  desaturated stopgap visuals), own-surface focus neutrality, `screen-saver`
-  always-on-top, cross-monitor seam walk, Status auto-refresh + humanized
-  avoid-monitor copy, and the watch-session event ring. Deterministic checks
-  green (`check:syntax`, `check:contracts`, `check:acceptance` -> `29/29`).
-  Operator demo pending for the Acceptance Gate.
+  delivers sticky watch + the Bored state, own-surface focus neutrality,
+  `screen-saver` always-on-top, cross-monitor seam walk, Status auto-refresh +
+  humanized avoid-monitor copy, and the watch-session event ring; third slice
+  fixes the Bored churn regression (`holdUntilReactivated`), moves lane dwell
+  to loop-count cadence, converts all sheets to row-stacked direction stacks,
+  and ships five hue-tinted placeholder states (Pace/Sleep/Fidget/Sit/Stand)
+  that the Bored micro-BT and roam legs now use. Deterministic checks green
+  (`check:syntax`, `check:contracts`, `check:acceptance` -> `29/29`). Operator
+  acceptance pass pending for the Acceptance Gate.
 
 ## Acceptance Notes
 - Operator demo + failure/recovery script pending (post Build Gate).
@@ -279,13 +349,14 @@ defaults ("Let's go with those defaults"):
 - `2026-08-24`: First implementation slice shipped (policy module + main.js lane wiring + observability + checks + acceptance row). Build Gate passed: `npm run check:syntax`, `npm run check:contracts`, `npm run check:acceptance` -> `29/29` all green.
 - `2026-08-24`: Operator field-test review returned: premature roam exit, cross-monitor "pop", Status focus-steal, short watch duration, erratic avoid copy, on-top under fullscreen, "slides left/right with no words". Root causes identified (fixed 30s dwell cap; `roam_bounds_clamped` seam snap; probe sees own shell window; default `screen-saver`-level gap).
 - `2026-08-24`: Operator approved iteration defaults: sticky watch, Bored sub-mode (~2.5 min, Settings field), on-top incl. browser fullscreen, seam walk, own-surface focus neutrality. Spec delta locked (no new deliverable).
-- `2026-08-24`: Second implementation slice shipped (sticky session + Bored state + own-surface focus hold + seam walk + always-on-top watchdog + Status auto-refresh/humanized copies + event ring). Checks green: `check:syntax`, `check:contracts`, `check:acceptance` -> `29/29`.
-- `2026-08-24`: AGENTS.md `Current Workflow Snapshot` synced after operator consent (spec delta + both slice outcomes + gate state); tracker + this deliverable doc + AGENTS.md all aligned for the second operator field-test pass.
+- `2026-08-25`: Operator third-review feedback: Bored churn bug (same animation the whole time; `Bored -> Idle -> Bored` log) + sheet-restructure request (row-stacked direction stacks, standard S-first CW convention, 16-dir consideration, hue-shifted placeholder states for fidget/sleep/sit/stand/pace). Third spec delta locked.
+- `2026-08-25`: Third implementation slice shipped: `holdUntilReactivated` state-runtime hold (churn fix + regression test), frozen per-beat Bored visuals (no mid-beat clip swaps), loop-count cadence for both watch lane families, all sheets converted to row-stacked single files (manifest v2 `row_per_direction`; loader + `check-assets.js` layout-aware), five hue-tinted placeholder states via `scripts/build-stacked-sheets.py`, rewatch Sit/Stand parity alternation, ~15% Pace roam legs, renderer desat retired. 16-direction system explicitly deferred to a future gated deliverable. Checks green: `check:syntax`, `check:contracts` (27), `check:acceptance` -> `29/29`, live runtime hold regression ✓.
+- `2026-08-25`: AGENTS.md `Current Workflow Snapshot` update for the third slice BLOCKED by a protected-file approval-prompt timeout (no user consent registered); defer the snapshot write to the next session with an approved consent card. Tracker + this deliverable doc are already synced; the AGENTS.md snapshot text to apply is prepared and is the snapshot section itself (gate state: Spec passed, Build passed (3 slices), Acceptance pending third pass; third-slice outcome block as recorded in the 14b doc).
 
 ## Gate Status
 - `Spec Gate`: `passed` (`2026-08-24`; operator reviewed drafted deliverable as-is; second-review spec delta locked same day)
-- `Build Gate`: `passed` (`2026-08-24`; both slices implemented, checks green, demoable via media playback + `Status -> Behavior Runtime`)
-- `Acceptance Gate`: `pending` (second operator field-test pass required after feedback iteration)
+- `Build Gate`: `passed` (`2026-08-25`; three slices implemented, checks green, demoable via media playback + `Status -> Behavior Runtime`)
+- `Acceptance Gate`: `pending` (third operator field-test pass required after Bored churn fix + sheet restructure)
 - `Overall`: `implementing` (iteration slice shipped; awaiting operator acceptance)
 
 ## Change Log
@@ -297,3 +368,6 @@ defaults ("Let's go with those defaults"):
 - `2026-08-24`: First implementation slice shipped; Build Gate passed (`29/29`); tracker + AGENTS.md synced.
 - `2026-08-24`: Operator field-test feedback received; root-cause analysis complete; iteration spec delta approved and locked as part of 14b.
 - `2026-08-24`: Second implementation slice shipped (sticky watch + Bored state + focus/on-top/seam/Status fixes); checks green (`29/29`); operator acceptance pass pending.
+- `2026-08-24`: AGENTS.md `Current Workflow Snapshot` synced after operator consent (spec delta + both slice outcomes + gate state); tracker + deliverable + AGENTS.md aligned for the second operator field-test pass.
+- `2026-08-25`: Operator third review: Bored churn bug (`Bored -> Idle -> Bored` flicker; same animation the whole time) + sprite-sheet restructure request (row-stacked direction stacks, S-first CW convention, 16-dir discussion, five hue-shifted placeholder states). Third spec delta locked (iteration scope; 16-dir explicitly deferred).
+- `2026-08-25`: Third implementation slice shipped: `holdUntilReactivated` state-runtime hold (churn fix + deterministic regression test), frozen per-beat Bored visuals (no mid-beat clip swaps), loop-count cadence for WatchMode + Bored lane families, all sheets converted to row-stacked single files (manifest v2 `row_per_direction`; loader + `check-assets.js` layout-aware), five hue-tinted placeholder states (`Pace`/`Sleep`/`Fidget`/`Sit`/`Stand`) via `scripts/build-stacked-sheets.py`, rewatch Sit/Stand parity alternation, ~15% Pace roam legs, renderer per-frame desaturation retired. Checks green: `check:syntax`, `check:contracts` (27), `check:acceptance` -> `29/29`; live runtime regression verified (held Bored survives dwell; bare Bored still expires to Idle).

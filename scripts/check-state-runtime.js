@@ -44,6 +44,11 @@ function createRuntime(clock) {
       "RunningJump",
       "Roll",
       "Grabbed",
+      "Pace",
+      "Sleep",
+      "Fidget",
+      "Sit",
+      "Stand",
     ],
     scheduleTimeout: () => null,
     clearScheduledTimeout: () => {},
@@ -368,6 +373,64 @@ function testMediaWatchModeLaneVisualOverrides() {
   assertEqual(snapshot.currentState, "WatchMode", "perch lane re-activation should keep WatchMode active");
 }
 
+function testBoredLaneHoldUntilReactivated() {
+  const clock = createClock(9000);
+  const runtime = createRuntime(clock);
+  runtime.start();
+
+  // 14b slice-3 regression: lane-owned Bored beats activate with a dwell
+  // duration AND holdUntilReactivated. The state timer must NOT force a
+  // Bored -> Idle exit mid-beat (the churn bug: Bored -> Idle -> Bored ...),
+  // while the frozen per-beat visual must survive ticks.
+  let snapshot = runtime.activateState("Bored", {
+    source: "media",
+    reason: "media_watch_bored",
+    durationMs: 3000,
+    holdUntilReactivated: true,
+    visualOverrides: {
+      clip: "Fidget",
+      direction: "Down",
+    },
+  });
+  assertEqual(snapshot.currentState, "Bored", "bored beat should activate");
+  assertEqual(snapshot.visual.clip, "Fidget", "fidget clip should apply to Bored");
+
+  // Well past the beat dwell — hold must keep the state parked.
+  clock.advance(5000);
+  snapshot = runtime.tick(clock.now());
+  assertEqual(snapshot.currentState, "Bored", "holdUntilReactivated must prevent Bored -> Idle expiry (churn regression)");
+  assertEqual(snapshot.visual.clip, "Fidget", "bored beat clip should survive ticks");
+
+  // The lane machine re-activates the next beat with a new clip.
+  snapshot = runtime.activateState("Bored", {
+    source: "media",
+    reason: "media_watch_bored",
+    durationMs: 4000,
+    holdUntilReactivated: true,
+    visualOverrides: {
+      clip: "Sleep",
+      direction: "Down",
+      overlay: "sleepZ",
+    },
+  });
+  assertEqual(snapshot.currentState, "Bored", "re-activated bored beat should keep Bored");
+  assertEqual(snapshot.visual.clip, "Sleep", "sleep clip should replace the fidget visual on beat change");
+  assertEqual(snapshot.visual.overlay, "sleepZ", "sleep overlay should apply on the sleep beat");
+
+  // Non-hold activation of the same state still obeys its duration (exits
+  // stay owned by whoever explicitly activates without the hold flag).
+  clock.advance(1000);
+  snapshot = runtime.activateState("Bored", {
+    source: "media",
+    reason: "media_watch_bored",
+    durationMs: 2000,
+  });
+  assertEqual(snapshot.currentState, "Bored", "non-held bored activation should activate normally");
+  clock.advance(2000);
+  snapshot = runtime.tick(clock.now());
+  assertEqual(snapshot.currentState, "Idle", "non-held Bored should still expire to the default state");
+}
+
 function run() {
   testStartupState();
   testReadingState();
@@ -381,6 +444,7 @@ function run() {
   testMusicDanceDurationOverride();
   testFreshRssReadingState();
   testMediaWatchModeLaneVisualOverrides();
+  testBoredLaneHoldUntilReactivated();
   console.log("[state-runtime] checks passed");
 }
 

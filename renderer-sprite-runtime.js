@@ -116,6 +116,15 @@
     };
   }
 
+  // 14b slice 3: sheet layout authority. "row_per_direction" = one file per
+  // state where each of the `directions` list is ONE ROW (row index =
+  // direction index, standard sprite-sheet S-first clockwise order) and
+  // frames run left-to-right within the row. Absent/other = legacy
+  // per-direction files with an explicit `{dir}` in the sheet pattern.
+  function normalizeSheetLayout(value) {
+    return value === "row_per_direction" ? "row_per_direction" : null;
+  }
+
   function normalizeManifestPayload(payload) {
     const manifestSource = payload && typeof payload === "object" ? payload.manifest || payload : null;
     if (!manifestSource || typeof manifestSource !== "object") {
@@ -171,6 +180,7 @@
       characterId,
       basePath,
       directions,
+      sheetLayout: normalizeSheetLayout(manifestSource.sheetLayout),
       cell,
       pivotPx,
       display,
@@ -440,7 +450,17 @@
 
       const resolvedState = getStateDefinition(stateName);
       const frameX = (frameIndex % resolvedState.columns) * manifest.cell.width;
-      const frameY = Math.floor(frameIndex / resolvedState.columns) * manifest.cell.height;
+      // row_per_direction layout: base row is the direction's index (S-first
+      // clockwise, standard sprite-sheet convention); within that row frames
+      // run left-to-right, so the legacy multi-row fallback term is 0 for
+      // single-row direction strips but stays correct if a row ever wraps.
+      const stackedRowOffset =
+        manifest.sheetLayout === "row_per_direction"
+          ? Math.max(0, manifest.directions.indexOf(direction)) * manifest.cell.height
+          : 0;
+      const frameY =
+        stackedRowOffset +
+        Math.floor(frameIndex / resolvedState.columns) * manifest.cell.height;
       const url = buildSheetUrl(manifest.basePath, resolvedState.sheetPattern, stateName, direction);
       const imageEntry = getOrCreateImage(url);
 

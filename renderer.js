@@ -3484,19 +3484,9 @@ function draw() {
       layer.draw(ctx, transform, layer);
     }
   }
-  // 14b iteration: Bored sub-mode reads as "dimmed out of it" — a mild
-  // desaturation over the character only (procedural stopgap until real
-  // boredom sheets exist). Applied per-frame via ctx.filter where supported.
-  if (isCharacterDesaturated()) {
-    const filterSupported = typeof ctx.filter === "string";
-    if (filterSupported) {
-      ctx.filter = BORED_CHAR_FILTER;
-    }
-    drawBoredTintOverlay(ctx);
-    if (filterSupported) {
-      ctx.filter = "none";
-    }
-  }
+  // 14b slice 3: the "dimmed out of it" read is now baked into the
+  // hue-shifted Bored placeholder sheets (Pace/Sleep/Fidget/Sit/Stand);
+  // per-frame ctx.filter desaturation has been retired.
   drawBehaviorOverlay(ctx, latestStateSnapshot, nowMs);
   drawShellWardrobeOverlay(ctx);
   drawTalkFeedback(ctx, nowMs);
@@ -3653,29 +3643,6 @@ function drawBehaviorOverlay(context, snapshot, nowMs) {
     }
     drawProceduralBehaviorOverlay(context, overlayId, bounds, centerX, centerY);
   }
-  context.restore();
-}
-
-// 14b iteration: Bored sub-mode reads as "dimmed out of it" — a mild
-// desaturation over the character (procedural stopgap until real boredom
-// sheets exist; same existing directional clips, slightly muted).
-const BORED_CHAR_FILTER = "saturate(0.55) brightness(0.96)";
-
-function isCharacterDesaturated() {
-  return Boolean(
-    latestStateSnapshot?.currentState === "Bored" &&
-      latestStateSnapshot?.reason === "media_watch_bored"
-  );
-}
-
-function drawBoredTintOverlay(context) {
-  const bounds = latestVisibleBounds || getDesignVisualBounds();
-  context.save();
-  context.beginPath();
-  context.rect(0, 0, canvas.width, canvas.height);
-  context.clip();
-  context.fillStyle = "rgba(70, 96, 140, 0.14)";
-  context.fillRect(bounds.x, bounds.y, bounds.width, bounds.height);
   context.restore();
 }
 

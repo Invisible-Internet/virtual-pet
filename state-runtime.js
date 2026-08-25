@@ -380,6 +380,9 @@ class StateRuntime {
         ? asPositiveInteger(options.durationMs, null, 100)
         : null,
       onCompleteStateIdOverride: normalizeOptionalText(options.onCompleteStateId),
+      // 14b slice 3: lane-owned states park instead of self-expiring to the
+      // default state (see _resolveNextTransitionAtMs).
+      holdUntilReactivated: Boolean(options.holdUntilReactivated),
       context: sanitizeContext(options.context),
       replaceContext: Boolean(options.replaceContext),
       visualOverrides: sanitizeVisualOverrides(options.visualOverrides),
@@ -717,6 +720,14 @@ class StateRuntime {
   }
 
   _resolveNextTransitionAtMs(state, phase, enteredAtMs, meta = {}) {
+    // Lane-owned activations (watch behaviors, bored micro-beats) re-activate
+    // themselves on their own cadence; the state-timer must not force an
+    // exit to the default state mid-lane (that caused the Bored -> Idle ->
+    // Bored churn). Passing holdUntilReactivated parks the state until the
+    // owner re-activates or something external takes over.
+    if (meta && meta.holdUntilReactivated === true) {
+      return null;
+    }
     if (phase && phase.durationMs) {
       return enteredAtMs + phase.durationMs;
     }

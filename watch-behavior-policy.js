@@ -4,7 +4,8 @@
 //
 // Responsibilities (pure functions; no state writes, DOM, IPC, or timers):
 //   - Watch target identity: local media telemetry + foreground-window candidate.
-//   - Lane sequencing: which playful watch lane plays next, for how long.
+//   - Lane sequencing: which playful watch lane plays next, for how many animation
+//     loops (cadence engine — 14b slice 3).
 //   - Lane visual bindings: which clip/direction the sprite shows per lane.
 //   - Bounded lane movement geometry (anchor-relative, near-anchor only).
 //   - Reason taxonomy for watch/lane suppression and fallback reasons.
@@ -12,27 +13,70 @@
 // The main process stays the sole movement/state authority; this module only
 // decides *which bounded lane* to play. All lane motion is clamped inside
 // main.js against the same clamp areas roam uses.
+//
+// Cadence design (14b slice 3, operator feedback): ambient states should fade
+// into the background. A lane dwell is now N COMPLETES LOOPS of its clip
+// (integer loop counts, deterministic from the random unit) instead of a raw
+// millisecond window — so every lane change lands on a natural animation
+// boundary and nothing hops in and out mid-motion.
 
 const WATCH_LANE_WINDOW_PERCH = "window_perch_watch";
 const WATCH_LANE_WINDOW_EDGE_PATROL = "window_edge_patrol";
 const WATCH_LANE_WINDOW_RUN_BOUNCE = "window_run_bounce";
 
-// 14b iteration: Bored sub-modes. Purely decorative micro-BT on top of an
-// active media watch: the pet stops being "engaged" and performs small
-// restless / disinterested beats (existing directional clips only).
+// Bored sub-modes (14b). Purely decorative micro-BT on top of an active media
+// watch: the pet stops being "engaged" and performs small disinterested beats
+// (fidget / glance / rewatch / pace / sleep).
 const BORED_LANE_FIDGET = "bored_fidget";
 const BORED_LANE_GLANCE = "bored_glance";
-const BORED_LANE_SLEEP = "bored_sleep";
 const BORED_LANE_REWATCH = "bored_rewatch";
+const BORED_LANE_PACE = "bored_pace";
+const BORED_LANE_SLEEP = "bored_sleep";
 
-const DEFAULT_LANE_MIN_MS = 4200;
-const DEFAULT_LANE_MAX_MS = 6600;
-const DEFAULT_BORED_LANE_MIN_MS = 2600;
-const DEFAULT_BORED_LANE_MAX_MS = 4600;
+// Clip timing table — MUST stay in sync with
+// assets/characters/girl/manifest.json (frameCount/fps per state). Slice-3
+// placeholder states mirror their source clip's timing (see manifest).
+const CLIP_LOOP_PROFILE = Object.freeze({
+  IdleReady: Object.freeze({ frames: 9, fps: 8 }),
+  Walk: Object.freeze({ frames: 9, fps: 10 }),
+  Run: Object.freeze({ frames: 5, fps: 14 }),
+  Roll: Object.freeze({ frames: 10, fps: 14 }),
+  Jump: Object.freeze({ frames: 11, fps: 12 }),
+  RunningJump: Object.freeze({ frames: 8, fps: 12 }),
+  Grabbed: Object.freeze({ frames: 5, fps: 7 }),
+  // 14b slice-3 placeholders (manifest timing mirrors the source clip):
+  Pace: Object.freeze({ frames: 9, fps: 10 }),
+  Sleep: Object.freeze({ frames: 10, fps: 14 }),
+  Fidget: Object.freeze({ frames: 9, fps: 10 }),
+  Sit: Object.freeze({ frames: 9, fps: 8 }),
+  Stand: Object.freeze({ frames: 9, fps: 8 }),
+});
+
+function loopDurationMs(clipId) {
+  const profile = CLIP_LOOP_PROFILE[clipId];
+  if (!profile || profile.frames <= 0 || profile.fps <= 0) return 1000;
+  return Math.round((profile.frames / profile.fps) * 1000);
+}
+
+// Loop-window cadence per lane. Dwell = integerLoopCount x clip loop ms.
+// Ranges keep ambient beats on the order of a few seconds — noticeable when
+// you look, unobtrusive most of the time.
+const WATCH_LANE_CADENCE = Object.freeze({
+  [WATCH_LANE_WINDOW_PERCH]: Object.freeze({ loopsMin: 1, loopsMax: 3 }),
+  [WATCH_LANE_WINDOW_EDGE_PATROL]: Object.freeze({ loopsMin: 2, loopsMax: 5 }),
+  [WATCH_LANE_WINDOW_RUN_BOUNCE]: Object.freeze({ loopsMin: 3, loopsMax: 8 }),
+});
+
+const BORED_LANE_CADENCE = Object.freeze({
+  [BORED_LANE_FIDGET]: Object.freeze({ loopsMin: 2, loopsMax: 4 }),
+  [BORED_LANE_GLANCE]: Object.freeze({ loopsMin: 2, loopsMax: 5 }),
+  [BORED_LANE_REWATCH]: Object.freeze({ loopsMin: 1, loopsMax: 3 }),
+  [BORED_LANE_PACE]: Object.freeze({ loopsMin: 2, loopsMax: 5 }),
+  [BORED_LANE_SLEEP]: Object.freeze({ loopsMin: 4, loopsMax: 10 }),
+});
+
 const DEFAULT_BORED_GLANCE_MAX_DELTA_PX = 80;
-const DEFAULT_BORO_GLANCE_MIN_DELTA_PX = 26;
-const DEFAULT_BORED_FIDGET_MIN_MS = 900;
-const DEFAULT_BORED_FIDGET_MAX_MS = 1500;
+const DEFAULT_BORED_GLANCE_MIN_DELTA_PX = 26;
 const DEFAULT_PATROL_MAX_DELTA_PX = 120;
 const DEFAULT_RUN_BOUNCE_MAX_DELTA_PX = 200;
 const DEFAULT_PATROL_MIN_ANCHOR_WIDTH_PX = 300;
@@ -50,18 +94,18 @@ const WATCH_DECISION_REASONS = Object.freeze({
   watchLaneFallbackPerch: "watch_lane_fallback_perch",
   boredFidget: "bored_fidget",
   boredGlance: "bored_glance",
-  boredSleep: "bored_sleep",
   boredRewatch: "bored_rewatch",
+  boredPace: "bored_pace",
+  boredSleep: "bored_sleep",
   watchFocusOwnSurface: "watch_focus_own_surface",
   watchBoredomElapsed: "watch_boredom_elapsed",
 });
 
-// Fixed clip vocabulary (assets/characters/girl/manifest.json):
-// IdleReady, Walk, Run, Jump, RunningJump, Roll, Grabbed.
-// Lanes only remap WatchMode visual overrides; they never write states.
+// Fixed clip vocabulary (assets/characters/girl/manifest.json). Lanes only
+// remap WatchMode/Bored visual overrides; they never write states directly.
 const LANE_VISUAL_BINDINGS = Object.freeze({
   [WATCH_LANE_WINDOW_PERCH]: Object.freeze({
-    clip: "IdleReady",
+    clip: "Stand",
     direction: "Up",
     movement: "hold",
   }),
@@ -83,19 +127,21 @@ const LANE_ORDER = Object.freeze([
   WATCH_LANE_WINDOW_RUN_BOUNCE,
 ]);
 
-// Bored sub-mode visuals. Same existing directional clip vocabulary as the
-// playful lanes — no new art. `sleepZ` / `zzz` overlays reuse the catalog
-// overlay pipeline for the bored-sleep beat.
+// Bored sub-mode visuals (slice 3): the five beats map to dedicated
+// placeholder clips so each is visually distinct (hue-shifted placeholder
+// art until bespoke sheets land). `sleepZ` reuses the catalog overlay
+// pipeline for the tired-sleep beat.
 const BORED_LANE_ORDER = Object.freeze([
   BORED_LANE_FIDGET,
   BORED_LANE_GLANCE,
-  BORED_LANE_SLEEP,
   BORED_LANE_REWATCH,
+  BORED_LANE_PACE,
+  BORED_LANE_SLEEP,
 ]);
 
 const BORED_LANE_VISUAL_BINDINGS = Object.freeze({
   [BORED_LANE_FIDGET]: Object.freeze({
-    clip: "Walk",
+    clip: "Fidget",
     direction: "Up",
     movement: "hold",
     overlay: null,
@@ -106,17 +152,23 @@ const BORED_LANE_VISUAL_BINDINGS = Object.freeze({
     movement: "glance",
     overlay: null,
   }),
-  [BORED_LANE_SLEEP]: Object.freeze({
-    clip: "Roll",
-    direction: "Down",
-    movement: "hold",
-    overlay: "sleepZ",
-  }),
   [BORED_LANE_REWATCH]: Object.freeze({
-    clip: "IdleReady",
+    clip: "Stand",
     direction: "Up",
     movement: "hold",
     overlay: null,
+  }),
+  [BORED_LANE_PACE]: Object.freeze({
+    clip: "Pace",
+    direction: "Up",
+    movement: "glance",
+    overlay: null,
+  }),
+  [BORED_LANE_SLEEP]: Object.freeze({
+    clip: "Sleep",
+    direction: "Down",
+    movement: "hold",
+    overlay: "sleepZ",
   }),
 });
 
@@ -148,31 +200,7 @@ function buildWatchBehaviorPolicyState() {
 
 function clampWatchBehaviorOptions(options = {}) {
   const normalized = options && typeof options === "object" ? options : {};
-  const laneMinMs = Math.max(1500, Math.round(toSafeNumber(normalized.laneMinMs, DEFAULT_LANE_MIN_MS)));
-  const laneMaxMs = Math.max(laneMinMs + 500, Math.round(toSafeNumber(normalized.laneMaxMs, DEFAULT_LANE_MAX_MS)));
-  const boredLaneMinMs = Math.max(
-    1200,
-    Math.round(toSafeNumber(normalized.boredLaneMinMs, DEFAULT_BORED_LANE_MIN_MS))
-  );
-  const boredLaneMaxMs = Math.max(
-    boredLaneMinMs + 500,
-    Math.round(toSafeNumber(normalized.boredLaneMaxMs, DEFAULT_BORED_LANE_MAX_MS))
-  );
-  const boredFidgetMinMs = Math.max(
-    300,
-    Math.round(toSafeNumber(normalized.boredFidgetMinMs, DEFAULT_BORED_FIDGET_MIN_MS))
-  );
-  const boredFidgetMaxMs = Math.max(
-    boredFidgetMinMs + 200,
-    Math.round(toSafeNumber(normalized.boredFidgetMaxMs, DEFAULT_BORED_FIDGET_MAX_MS))
-  );
   return {
-    laneMinMs,
-    laneMaxMs,
-    boredLaneMinMs,
-    boredLaneMaxMs,
-    boredFidgetMinMs,
-    boredFidgetMaxMs,
     patrolMaxDeltaPx: Math.max(24, Math.round(toSafeNumber(normalized.patrolMaxDeltaPx, DEFAULT_PATROL_MAX_DELTA_PX))),
     runBounceMaxDeltaPx: Math.max(48, Math.round(toSafeNumber(normalized.runBounceMaxDeltaPx, DEFAULT_RUN_BOUNCE_MAX_DELTA_PX))),
     patrolMinAnchorWidthPx: Math.max(
@@ -244,28 +272,46 @@ function isLaneEligible(laneId, { anchorWidthPx = 0 } = {}) {
   return false;
 }
 
+// Deterministic loop-count draw: integer counts in [min, max] with a flat
+// distribution over the unit; same inputs always yield the same count.
+function selectLoops(loopsMin, loopsMax, unit) {
+  const min = Math.max(1, Math.round(toSafeNumber(loopsMin, 1)));
+  const max = Math.max(min, Math.round(toSafeNumber(loopsMax, min)));
+  const span = max - min + 1;
+  const offset = Math.floor(normalizeUnit(unit) * span) % span;
+  return min + offset;
+}
+
 // Deterministic next-lane selection:
 //   - eligible lanes cycle forward; the previous lane is only skipped when
 //     at least two lanes are eligible (a narrow anchor may legitimately
 //     hold the same perch lane with an explicit fallback reason)
 //   - lanes that are too narrow for the anchor geometry are skipped
 //   - when nothing else is eligible, perch holds with an explicit reason
-//   - duration is drawn from [laneMinMs, laneMaxMs] by the random unit
+//   - dwell = integer loop counts of the lane's clip (cadence engine)
 function pickNextWatchLane(lastLaneId, {
   anchorWidthPx = 0,
-  laneWindowMs = {},
   randomUnit = 0.5,
+  randomUnitDuration = null,
 } = {}) {
-  const options = clampWatchBehaviorOptions(laneWindowMs);
+  const options = clampWatchBehaviorOptions({});
   const unit = normalizeUnit(randomUnit);
+  const durationUnit =
+    randomUnitDuration === null || randomUnitDuration === undefined
+      ? (unit + 0.37) % 1 // decorrelate from the lane-choice unit, deterministically
+      : normalizeUnit(randomUnitDuration);
 
   const eligible = LANE_ORDER.filter((laneId) => isLaneEligible(laneId, { anchorWidthPx }));
   if (eligible.length === 0) {
     // Defensive: perch is always eligible.
+    const cadence = WATCH_LANE_CADENCE[WATCH_LANE_WINDOW_PERCH];
+    const clip = LANE_VISUAL_BINDINGS[WATCH_LANE_WINDOW_PERCH].clip;
+    const loops = selectLoops(cadence.loopsMin, cadence.loopsMax, durationUnit);
     return {
       laneId: WATCH_LANE_WINDOW_PERCH,
       laneIndex: LANE_ORDER.indexOf(WATCH_LANE_WINDOW_PERCH),
-      durationMs: options.laneMinMs,
+      durationMs: loops * loopDurationMs(clip),
+      loops,
       fallbackReason: WATCH_DECISION_REASONS.watchLaneFallbackPerch,
     };
   }
@@ -281,12 +327,14 @@ function pickNextWatchLane(lastLaneId, {
     fallbackReason = WATCH_DECISION_REASONS.watchLaneFallbackPerch;
   }
 
-  const spanMs = Math.max(1, options.laneMaxMs - options.laneMinMs);
-  const durationMs = Math.round(options.laneMinMs + unit * spanMs);
+  const cadence = WATCH_LANE_CADENCE[selectedLaneId];
+  const clip = LANE_VISUAL_BINDINGS[selectedLaneId].clip;
+  const loops = selectLoops(cadence.loopsMin, cadence.loopsMax, durationUnit);
   return {
     laneId: selectedLaneId,
     laneIndex: LANE_ORDER.indexOf(selectedLaneId),
-    durationMs,
+    durationMs: loops * loopDurationMs(clip),
+    loops,
     fallbackReason,
   };
 }
@@ -394,22 +442,31 @@ function laneReasonFor(laneId) {
 }
 
 // ---------------------------------------------------------------------------
-// 14b iteration: Bored sub-mode policy (deterministic micro-BT).
+// 14b iteration: Bored sub-mode policy (deterministic micro-BT, cadence
+// engine from slice 3 — dwell is loop counts, not raw windows).
 // ---------------------------------------------------------------------------
 
-function pickBoredLane(lastLaneId, { randomUnit = 0.5, laneWindowMs = {} } = {}) {
-  const options = clampWatchBehaviorOptions(laneWindowMs);
+function pickBoredLane(lastLaneId, {
+  randomUnit = 0.5,
+  randomUnitDuration = null,
+} = {}) {
   const unit = normalizeUnit(randomUnit);
-  const minMs = Math.max(1200, Math.round(toSafeNumber(options.boredLaneMinMs, DEFAULT_BORED_LANE_MIN_MS)));
-  const maxMs = Math.max(minMs + 500, Math.round(toSafeNumber(options.boredLaneMaxMs, DEFAULT_BORED_LANE_MAX_MS)));
+  const durationUnit =
+    randomUnitDuration === null || randomUnitDuration === undefined
+      ? (unit + 0.61) % 1
+      : normalizeUnit(randomUnitDuration);
+
   const lastIndexInOrder = BORED_LANE_ORDER.indexOf(lastLaneId);
   const startIndex = lastIndexInOrder < 0 ? 0 : (lastIndexInOrder + 1) % BORED_LANE_ORDER.length;
-  const selectedLaneId = BORED_LANE_ORDER[(startIndex + Math.floor(unit * BORED_LANE_ORDER.length)) % BORED_LANE_ORDER.length];
-  const spanMs = Math.max(1, maxMs - minMs);
-  const durationMs = Math.round(minMs + unit * spanMs);
+  const selectedLaneId =
+    BORED_LANE_ORDER[(startIndex + Math.floor(unit * BORED_LANE_ORDER.length)) % BORED_LANE_ORDER.length];
+
+  const cadence = BORED_LANE_CADENCE[selectedLaneId];
+  const loops = selectLoops(cadence.loopsMin, cadence.loopsMax, durationUnit);
   return {
     laneId: selectedLaneId,
-    durationMs,
+    durationMs: loops * loopDurationMs(BORED_LANE_VISUAL_BINDINGS[selectedLaneId].clip),
+    loops,
   };
 }
 
@@ -419,7 +476,7 @@ function resolveBoredGlanceMove({ petX, randomUnit = 0.5, maxDeltaPx = null, min
   const maxStep = Math.max(24, Math.round(toSafeNumber(maxDeltaPx, DEFAULT_BORED_GLANCE_MAX_DELTA_PX)));
   const minStep = Math.max(
     12,
-    Math.min(maxStep - 8, Math.round(toSafeNumber(minDeltaPx, DEFAULT_BORO_GLANCE_MIN_DELTA_PX)))
+    Math.min(maxStep - 8, Math.round(toSafeNumber(minDeltaPx, DEFAULT_BORED_GLANCE_MIN_DELTA_PX)))
   );
   const step = Math.max(minStep, Math.round(minStep + unit * Math.max(0, maxStep - minStep)));
   const directionSign = unit < 0.5 ? 1 : -1;
@@ -431,7 +488,7 @@ function resolveBoredGlanceMove({ petX, randomUnit = 0.5, maxDeltaPx = null, min
   };
 }
 
-function resolveBoredLaneVisual({ laneId, direction = "Up" } = {}) {
+function resolveBoredLaneVisual({ laneId, direction = "Up", rewatchBeat = 0 } = {}) {
   const binding = Object.prototype.hasOwnProperty.call(BORED_LANE_VISUAL_BINDINGS, laneId)
     ? BORED_LANE_VISUAL_BINDINGS[laneId]
     : BORED_LANE_VISUAL_BINDINGS[BORED_LANE_FIDGET];
@@ -439,8 +496,17 @@ function resolveBoredLaneVisual({ laneId, direction = "Up" } = {}) {
     typeof direction === "string" && direction.trim().length > 0
       ? direction.trim()
       : binding.direction;
+  // Rewatch alternates between Sit and Stand on successive beats (deterministic
+  // parity flip) so the "looking back at the video" beat reads as two
+  // different poses over a long bored session.
+  const clip =
+    laneId === BORED_LANE_REWATCH
+      ? Math.round(rewatchBeat) % 2 === 0
+        ? "Sit"
+        : "Stand"
+      : binding.clip;
   return {
-    clip: binding.clip,
+    clip,
     direction: safeDirection,
     movement: binding.movement,
     overlay: binding.overlay ? String(binding.overlay) : null,
@@ -455,12 +521,15 @@ module.exports = {
   LANE_ORDER,
   LANE_VISUAL_BINDINGS,
   WATCH_DECISION_REASONS,
-  DEFAULT_LANE_MIN_MS,
-  DEFAULT_LANE_MAX_MS,
   DEFAULT_PATROL_MAX_DELTA_PX,
   DEFAULT_RUN_BOUNCE_MAX_DELTA_PX,
   DEFAULT_PATROL_MIN_ANCHOR_WIDTH_PX,
   DEFAULT_RUN_BOUNCE_MIN_ANCHOR_WIDTH_PX,
+  CLIP_LOOP_PROFILE,
+  WATCH_LANE_CADENCE,
+  BORED_LANE_CADENCE,
+  loopDurationMs,
+  selectLoops,
   buildWatchBehaviorPolicyState,
   clampWatchBehaviorOptions,
   resolveWatchTarget,
@@ -474,12 +543,11 @@ module.exports = {
   laneReasonFor,
   BORED_LANE_FIDGET,
   BORED_LANE_GLANCE,
-  BORED_LANE_SLEEP,
   BORED_LANE_REWATCH,
+  BORED_LANE_PACE,
+  BORED_LANE_SLEEP,
   BORED_LANE_ORDER,
   BORED_LANE_VISUAL_BINDINGS,
-  DEFAULT_BORED_LANE_MIN_MS,
-  DEFAULT_BORED_LANE_MAX_MS,
   DEFAULT_BORED_GLANCE_MAX_DELTA_PX,
   pickBoredLane,
   resolveBoredGlanceMove,

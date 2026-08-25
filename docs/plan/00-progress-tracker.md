@@ -40,9 +40,9 @@ Historical v1 deliverables keep their original wording and remain archived histo
 - Next Detailed Target: `14c-touch-and-gaze-reactions` (roadmap sequence; rough only)
 - Next Queued Target: `none`
 - Current Gate State:
-  - `Spec Gate`: `passed` (`2026-08-24`; operator reviewed drafted deliverable as-is; field-test iteration spec delta locked same day)
-  - `Build Gate`: `passed` (`2026-08-24`; both slices implemented, checks green: syntax/contracts/acceptance -> `29/29`)
-  - `Acceptance Gate`: `pending` (second operator field-test pass required after feedback iteration)
+  - `Spec Gate`: `passed` (`2026-08-24`; operator reviewed drafted deliverable as-is; field-test iteration spec deltas locked 2026-08-24 + 2026-08-25)
+  - `Build Gate`: `passed` (`2026-08-25`; three slices implemented, checks green: syntax/contracts/acceptance -> `29/29`)
+  - `Acceptance Gate`: `pending` (third operator field-test pass required after Bored churn fix + sheet restructure)
 
 ## Post-v1 Family Rough-In
 Locked family order:
@@ -81,7 +81,7 @@ Planning state:
 6. Pass `Spec Gate` before implementation begins.
 
 ## Next 3 Actions
-1. Run the second operator field-test pass against the field-test feedback items (sticky watch survives Status viewing + long playback; Bored appears after ~2.5 min; cross-monitor watch arrival walks the seam; pet stays above browser-fullscreen video).
+1. Run the third operator field-test pass: Bored must flicker-free cycle fidget -> glance -> rewatch (Sit/Stand alternating) -> pace -> sleep (colored placeholder clips; log shows no `Bored -> Idle` churn); WatchMode beats vary by loop count; row-stacked sheets render all 8 directions correctly in roam.
 2. Run the `14b` Failure / Recovery Script (media sensor degraded -> explicit suppression reason; restore -> watch resumes; playback stop mid-bored exits to ambient rest).
 3. Log acceptance evidence (`D14b-event-driven-watch-behavior` + Status captures incl. `Watch Session` / `Watch Session Events` rows) and pass `Acceptance Gate`.
 
@@ -89,6 +89,19 @@ Planning state:
 - None currently.
 
 ## Last Session Summary
+- `14b` operator third-review: Bored churn fix + sprite-sheet restructure (third implementation slice shipped):
+  - operator field test returned: Bored played the same animation the whole time (`Bored -> Idle -> Bored` flicker in `[pet-state]` log); WatchMode/Bored animation changes too quickly / fixed-feeling
+  - root cause (churn): lane-owned `Bored` re-activations carried a `durationMs` beat dwell which the state-runtime turned into a self-expiry timer; Bored catalog has no duration/onCompleteStateId -> each expiry fell to default `Idle`, lane machine re-activated Bored -> ~3s flicker loop. Second symptom: 12s extension pass re-resolved the bored visual from `laneId` each tick (mid-beat clip swaps)
+  - fixes: new `holdUntilReactivated` state-runtime activation flag (state timer parks; exit owned by lane/session logic) at all lane-owned activations (WatchMode dwell + extensions, Bored beats); frozen per-beat visual in `watchSessionRuntime.laneVisual`
+  - cadence: dwell is now integer loop counts per lane (deterministic draw) x clip-loop-duration (frameCount/fps, in sync with manifest) for both WatchMode (perch 1-3 / patrol 2-5 / run-bounce 3-8) and Bored (fidget 2-4 / glance 2-5 / rewatch 1-3 / pace 2-5 / sleep 4-10) lanes
+  - sheet restructure: all 7 core states converted from 8 per-direction files to ONE row-stacked sheet each (`Girl_{State}.png`, 8 rows = directions, standard S-first clockwise sprite-sheet order, frames L-to-R within row); manifest v2 `sheetLayout: "row_per_direction"`; loader (`renderer-sprite-runtime.js`) direction-row offset math; `check-assets.js` layout-aware (PNG IHDR dimension validation) + requires 5 new placeholder states
+  - five hue-tinted placeholder states via `scripts/build-stacked-sheets.py` (PIL+numpy; HSV hue-rotate + saturation lift — duotone rejected because the orange jacket swallows orange tints): `Pace` <- Walk (+160 cyan), `Sleep` <- Roll (+250 purple; keeps `sleepZ`), `Fidget` <- Walk (+35 yellow), `Sit` <- IdleReady (+100 green), `Stand` <- IdleReady (+190 teal); drop-in ready for bespoke art swaps
+  - wiring: Bored beats map to dedicated clips (fidget/glance/rewatch/pace/sleep); rewatch alternates Sit/Stand on deterministic beat parity; ~15% of ambient walk legs use `Pace`; renderer per-frame `ctx.filter` desaturation retired (tints baked)
+  - 16-direction system: explicitly DEFERRED to a future gated deliverable (2D art makes the 8 new 2D.5 views awkward; 3D export makes it natural); current row order is the extension base
+  - regression coverage: `check-state-runtime.js` `testBoredLaneHoldUntilReactivated` (held Bored survives past dwell; bare Bored still expires to Idle); `check-watch-behavior-policy.js` cadence + Sit/Stand parity suites; `check-assets.js` row-stacked layout
+  - verification: `npm run check:syntax`, `npm run check:contracts` (27), `npm run check:acceptance` -> `29/29`; live runtime regression against real catalog + manifest: held Bored `Bored/Fidget` survives 5s past 3s dwell; sleep beat `Roll/sleepZ`; Sit beat resolves
+  - gate outcome: `Spec Gate` passed; `Build Gate` passed (three slices); `Acceptance Gate` pending third operator pass
+  - shipped outcome: `visible app/runtime change delivered` (Bored churn fix + loop-cadence + row-stacked sheets + five hue-tinted placeholder states).
 - `14b` operator field-test feedback + second implementation slice shipped:
   - operator field test returned: premature roam exit, cross-monitor "pop", Status focus-steal, short watch duration, unclear `AVOIDED DISPLAYS` labels, on-top gap under fullscreen, "slides left/right with no words"
   - root causes: fixed 30s dwell cap (sticky session now indefinite while playback + focus hold); `roam_bounds_clamped` seam snap (`beginRoamLeg` pinned legs to destination display only); foreground probe saw the pet's own shell window as focus loss; `alwaysOnTop: true` without a level under browser fullscreen
