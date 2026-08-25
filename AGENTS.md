@@ -134,22 +134,36 @@ Historical v1 deliverables keep their original status wording and are not retrof
 - Next Detailed Target: `14c-touch-and-gaze-reactions` (roadmap sequence; rough only)
 - Next Queued Target: `none`
 - Current Gate State:
-  - `Spec Gate`: `passed` (`2026-08-24`; operator reviewed drafted deliverable as-is)
-  - `Build Gate`: `not_started`
-  - `Acceptance Gate`: `not_started`
+  - `Spec Gate`: `passed` (`2026-08-24`; operator reviewed drafted deliverable as-is; field-test iteration spec delta locked same day)
+  - `Build Gate`: `passed` (`2026-08-24`; both slices implemented, checks green: syntax/contracts/acceptance -> `29/29`)
+  - `Acceptance Gate`: `pending` (second operator field-test pass required after feedback iteration)
 - Current Session Shipped Outcome:
-  - `no visible app change` (`14b` Spec Gate lock + anchor-policy spec alignment; first implementation slice authorized)
-- `14b` Spec Gate passed:
-  - operator reviewed the drafted `14b` deliverable as-is and passed `Spec Gate` (`2026-08-24`)
-  - status advanced `specifying` -> `implementing` (deliverable doc + tracker + AGENTS.md synced)
-  - spec anchor-policy wording aligned with `14ab` final tuning:
-    - initial watch-anchor selection uses corner-preferred weighted bottom-edge selection
-    - deterministic `bottom_center` -> `bottom_right_quarter` -> `bottom_left_quarter` order retained only as blocked-candidate fallback traversal
-  - first `14b` implementation slice authorized:
-    - watch target resolver (`media + foreground window`)
-    - bottom-edge-only anchor selection with explicit suppression/fallback reasons
-    - playful watch lane sequencing (`window_perch_watch`, `window_edge_patrol`, `window_run_bounce`)
-    - observability fields + `scripts/check-watch-behavior-policy.js` + acceptance row `D14b-event-driven-watch-behavior`
+  - `visible app/runtime change delivered` (`14b` second slice: sticky watch + Bored state + focus/on-top/seam/Status fixes)
+- `14b` field-test feedback + second implementation slice shipped:
+  - operator field test returned: premature roam exit, cross-monitor "pop", Status focus-steal, short watch duration, unclear `AVOIDED DISPLAYS` labels, on-top gap under fullscreen, "slides left/right with no words"
+  - root causes: fixed 30s dwell cap (sticky session now indefinite while playback + focus hold); `roam_bounds_clamped` seam snap (leg pinned to destination display only); foreground probe saw the pet's own shell window as focus loss; `alwaysOnTop: true` without a level under browser fullscreen
+  - operator-approved iteration defaults: sticky watch, Bored sub-mode (~2.5 min default, Settings `behavior.boredomIntervalMs` 30s–1h), on-top incl. browser fullscreen (`screen-saver` level + 5s watchdog), visible cross-monitor seam walk (union clamp), own-surface focus neutrality
+  - shipped runtime:
+    - sticky media-watch session (`watchSessionRuntime` + `ensureWatchSessionStarted` / `startBoredWatchMode` / `resetWatchSessionRuntime`)
+    - new `Bored` state (`config/state-catalog.json` priority 22) + micro-BT `bored_fidget` / `bored_glance` / `bored_sleep` / `bored_rewatch` (existing clips only; `sleepZ` overlay for sleep; renderer per-frame desaturation stopgap)
+    - `isOwnProcessWindowFocused` + `collectOwnWindowHandles` (probe `processId` + native handle parity) in the focus-hold check
+    - cross-monitor seam walk in `beginRoamLeg` (union of pet + destination display clamp areas via `getDisplayIdForPoint`)
+    - `reassertPetAlwaysOnTop` + `startPetAlwaysOnTopWatchdog` (`screen-saver`, immediate + 5s)
+    - Status shell 2.5s silent auto-refresh while visible + humanized `Avoided Displays` copy
+    - bounded watch-session event ring (8 entries / 120s TTL) in `Behavior Runtime` detail
+  - deterministic coverage: `check-watch-behavior-policy.js` bored-lane suite + live `state-runtime` Bored sanity check
+  - verification: `npm run check:syntax`, `npm run check:contracts`, `npm run check:acceptance` -> `29/29`
+  - gate outcome: `Spec Gate` passed; `Build Gate` passed (both slices); `Acceptance Gate` pending second operator pass
+- `14b` first implementation slice shipped:
+  - new pure policy module `watch-behavior-policy.js`:
+    - `resolveWatchTarget` (media telemetry + foreground candidate -> active target or explicit suppression reason)
+    - three playful lanes: `window_perch_watch` (IdleReady, screen-facing), `window_edge_patrol` (Walk, bounded nudge), `window_run_bounce` (Run, bounded toward window center)
+    - deterministic `pickNextWatchLane` cycling (anchor-width eligibility + explicit `watch_lane_fallback_perch` reason)
+    - anchor-relative move resolution (pet bounded near its bottom-edge anchor; roam/clamp authority untouched)
+  - `main.js` lane wiring: `watchBehaviorRuntime` + `startWatchLane` / `advanceWatchBehaviorLanes` / `stepWatchLaneMovement` on the media-watch `inspect_dwell` lane; lane visuals via `WatchMode` re-activation `visualOverrides` (clip/direction only); focus-hold carries active lane clip; lane motion on the existing `roamState` stepper; `cancelRoamMotion` + `finishWindowInspectDwell` reset lane state with explicit reasons
+  - observability: 14b behavior-snapshot fields + `Watch Target Active` / `Watch Behavior` detail rows + `Watch Behavior` summary card row
+  - deterministic coverage: `scripts/check-watch-behavior-policy.js` + `check-state-runtime.js` `testMediaWatchModeLaneVisualOverrides` + acceptance row `D14b-event-driven-watch-behavior`
+  - gate outcome: `Spec Gate` passed on `2026-08-24`; `Build Gate` passed on `2026-08-24`
 - Closed `14ab` implementation outcome:
   - spec lock remains active in `docs/plan/14ab-active-window-avoidance.md`:
     - activation boundary (`Windows + desktop roam` only)

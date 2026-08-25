@@ -280,7 +280,7 @@ defaults ("Let's go with those defaults"):
 - `2026-08-24`: Operator field-test review returned: premature roam exit, cross-monitor "pop", Status focus-steal, short watch duration, erratic avoid copy, on-top under fullscreen, "slides left/right with no words". Root causes identified (fixed 30s dwell cap; `roam_bounds_clamped` seam snap; probe sees own shell window; default `screen-saver`-level gap).
 - `2026-08-24`: Operator approved iteration defaults: sticky watch, Bored sub-mode (~2.5 min, Settings field), on-top incl. browser fullscreen, seam walk, own-surface focus neutrality. Spec delta locked (no new deliverable).
 - `2026-08-24`: Second implementation slice shipped (sticky session + Bored state + own-surface focus hold + seam walk + always-on-top watchdog + Status auto-refresh/humanized copies + event ring). Checks green: `check:syntax`, `check:contracts`, `check:acceptance` -> `29/29`.
-- `2026-08-24`: AGENTS.md session-snapshot write was blocked by an approval-prompt timeout (protected-file guard); tracker + this deliverable doc are synced — defer the AGENTS.md `Current Workflow Snapshot` update to the next session start and apply it from this deliverable doc.
+- `2026-08-24`: AGENTS.md `Current Workflow Snapshot` synced after operator consent (spec delta + both slice outcomes + gate state); tracker + this deliverable doc + AGENTS.md all aligned for the second operator field-test pass.
 
 ## Gate Status
 - `Spec Gate`: `passed` (`2026-08-24`; operator reviewed drafted deliverable as-is; second-review spec delta locked same day)
