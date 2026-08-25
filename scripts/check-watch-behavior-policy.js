@@ -1,9 +1,11 @@
 "use strict";
 
 const {
-  WATCH_LANE_WINDOW_PERCH,
-  WATCH_LANE_WINDOW_EDGE_PATROL,
-  WATCH_LANE_WINDOW_RUN_BOUNCE,
+  WATCH_LANE_SIT_PERCH,
+  WATCH_LANE_STAND_PERCH,
+  WATCH_LANE_WALK_NUDGES,
+  WATCH_LANE_GET_UP,
+  WATCH_LANE_SIT_DOWN,
   LANE_ORDER,
   LANE_VISUAL_BINDINGS,
   WATCH_DECISION_REASONS,
@@ -16,8 +18,12 @@ const {
   isLaneEligible,
   pickNextWatchLane,
   resolveWatchPatrolMove,
-  resolveWatchRunBounceMove,
   resolveWatchLaneVisual,
+  standChanceForAge,
+  WATCH_STAND_BASE_WEIGHT,
+  WATCH_STAND_RAMP_WEIGHT,
+  WATCH_STAND_RAMP_MS,
+  WATCH_WALK_WEIGHT,
   laneRemainingMs,
   buildWatchBehaviorSnapshot,
   laneReasonFor,
@@ -74,22 +80,30 @@ function testLoopCadenceProfiles() {
 }
 
 function testLaneCatalogIntegrity() {
-  assertEqual(LANE_ORDER.length, 3, "lane order should list exactly three lanes");
+  assertEqual(LANE_ORDER.length, 5, "lane order should list exactly five calm lanes");
   assert(
-    LANE_ORDER.includes(WATCH_LANE_WINDOW_PERCH) &&
-      LANE_ORDER.includes(WATCH_LANE_WINDOW_EDGE_PATROL) &&
-      LANE_ORDER.includes(WATCH_LANE_WINDOW_RUN_BOUNCE),
-    "lane order should cover all three watch lanes"
+    LANE_ORDER.includes(WATCH_LANE_SIT_PERCH) &&
+      LANE_ORDER.includes(WATCH_LANE_STAND_PERCH) &&
+      LANE_ORDER.includes(WATCH_LANE_WALK_NUDGES) &&
+      LANE_ORDER.includes(WATCH_LANE_GET_UP) &&
+      LANE_ORDER.includes(WATCH_LANE_SIT_DOWN),
+    "lane order should cover all five calm watch lanes"
   );
   for (const laneId of LANE_ORDER) {
     const binding = LANE_VISUAL_BINDINGS[laneId];
     assert(binding, `missing visual binding for lane ${laneId}`);
     assert(
-      ["IdleReady", "Walk", "Run", "Pace", "Stand"].includes(binding.clip),
+      ["Sit", "SitAlt", "Stand", "Walk", "GetUp", "SitDown"].includes(binding.clip),
       `lane ${laneId} clip must be a valid manifest state, got ${binding.clip}`
     );
     assertEqual(binding.direction, "Up", `lane ${laneId} should face the screen (Up) by default`);
+    assert(["sit", "stand"].includes(binding.posture), `lane ${laneId} should declare its posture`);
   }
+  assertEqual(LANE_VISUAL_BINDINGS[WATCH_LANE_SIT_PERCH].clip, "Sit", "sit perch should use the Sit clip");
+  assertEqual(LANE_VISUAL_BINDINGS[WATCH_LANE_STAND_PERCH].clip, "Stand", "stand perch should use the Stand clip");
+  assertEqual(LANE_VISUAL_BINDINGS[WATCH_LANE_WALK_NUDGES].clip, "Walk", "walk nudge should use the Walk clip");
+  assertEqual(LANE_VISUAL_BINDINGS[WATCH_LANE_GET_UP].clip, "GetUp", "get-up transition should use the GetUp clip");
+  assertEqual(LANE_VISUAL_BINDINGS[WATCH_LANE_SIT_DOWN].clip, "SitDown", "sit-down transition should use the SitDown clip");
 }
 
 function testWatchTargetResolution() {
@@ -140,23 +154,75 @@ function testWatchTargetResolution() {
   assert(!noMedia.active, "missing media telemetry should not activate watch target");
 }
 
-function testLaneSelectionDeterminism() {
-  // Forward cycling: patrol -> run-bounce -> perch -> patrol ...
-  const selection1 = pickNextWatchLane(WATCH_LANE_WINDOW_PERCH, { anchorWidthPx: 1200, randomUnit: 0.1 });
-  const selection2 = pickNextWatchLane(selection1.laneId, { anchorWidthPx: 1200, randomUnit: 0.1 });
-  const selection3 = pickNextWatchLane(selection2.laneId, { anchorWidthPx: 1200, randomUnit: 0.1 });
-  assert(selection1.laneId !== WATCH_LANE_WINDOW_PERCH, "selection should move off the last lane");
-  assert(selection2.laneId !== selection1.laneId, "selection should keep cycling");
-  assertEqual(selection3.laneId, WATCH_LANE_WINDOW_PERCH, "cycle should wrap back to perch after patrol + run-bounce");
+// The calm state machine: sit-dominant, standing chance rising with
+// session age, posture continuity, deterministic draws, loop-aligned dwell.
+function testStandChanceRamp() {
+  assertEqual(
+    Math.round(standChanceForAge(0) * 100) / 100,
+    Math.round(WATCH_STAND_BASE_WEIGHT * 100) / 100,
+    "stand chance at session start should be the low baseline"
+  );
+  assert(
+    standChanceForAge(0) >= 0.05 && standChanceForAge(0) <= 0.2,
+    "baseline stand chance should be really low (5-20%)"
+  );
+  const mid = standChanceForAge(WATCH_STAND_RAMP_MS * 0.5);
+  const full = standChanceForAge(WATCH_STAND_RAMP_MS);
+  assert(mid > WATCH_STAND_BASE_WEIGHT, "stand chance should rise with session age");
+  assert(mid < full, "stand chance should still be rising at half the ramp window");
+  assert(
+    full >= WATCH_STAND_RAMP_WEIGHT - 0.0001,
+    "stand chance should saturate at the ramp weight after the ramp window"
+  );
+  assertEqual(standChanceForAge(WATCH_STAND_RAMP_MS * 10), full, "stand chance should stay saturated past the ramp window");
+  assert(WATCH_WALK_WEIGHT < 0.3, "walk nudge weight must stay a minor garnish");
+}
 
-  // Deterministic: same inputs always yield the same lane AND the same dwell.
-  const again = pickNextWatchLane(WATCH_LANE_WINDOW_PERCH, { anchorWidthPx: 1200, randomUnit: 0.1 });
-  assertEqual(again.laneId, selection1.laneId, "identical inputs should select the identical lane");
-  assertEqual(again.durationMs, selection1.durationMs, "identical inputs should select the identical duration");
-  assertEqual(again.loops, selection1.loops, "identical inputs should select the identical loop count");
+function testPostureStateMachine() {
+  // Sitting, low age, low unit -> stays seated.
+  const staySeated = pickNextWatchLane(null, { posture: "sit", sessionAgeMs: 5000, randomUnit: 0.9 });
+  assertEqual(staySeated.laneId, WATCH_LANE_SIT_PERCH, "fresh seated session with a high unit should keep sitting");
+  assertEqual(staySeated.postureAfter, "sit", "sit perch should end seated");
 
-  // Dwell must be a whole number of clip loops (cadence engine contract).
-  for (const sample of [selection1, selection2, selection3]) {
+  // Sitting, high age, low unit -> stands up.
+  const getUp = pickNextWatchLane(null, { posture: "sit", sessionAgeMs: WATCH_STAND_RAMP_MS, randomUnit: 0.01 });
+  assertEqual(getUp.laneId, WATCH_LANE_GET_UP, "a long session with a low unit should stand up");
+  assertEqual(getUp.postureAfter, "stand", "get-up transition should end standing");
+
+  // Deterministic: identical inputs produce identical lane, dwell, loops.
+  const again = pickNextWatchLane(null, { posture: "sit", sessionAgeMs: WATCH_STAND_RAMP_MS, randomUnit: 0.01 });
+  assertEqual(again.laneId, getUp.laneId, "identical posture inputs should pick the identical lane");
+  assertEqual(again.durationMs, getUp.durationMs, "identical posture inputs should pick the identical duration");
+  assertEqual(again.loops, getUp.loops, "identical posture inputs should pick the identical loop count");
+
+  // Standing posture: first beat persists (no immediate sit-down flip).
+  const firstStandBeat = pickNextWatchLane(WATCH_LANE_GET_UP, {
+    posture: "stand",
+    sessionAgeMs: WATCH_STAND_RAMP_MS,
+    consecutiveStandBeats: 1,
+    randomUnit: 0.99, // even a hostile draw should not sit down beat one
+  });
+  assert(firstStandBeat.laneId !== WATCH_LANE_SIT_DOWN, "first standing beat should not sit back down");
+  assert(["stand", "sit"].includes(firstStandBeat.postureAfter) === true, "standing beat should declare a valid posture");
+
+  // Walk nudge appears on standing beats when the walk roll passes.
+  let sawWalk = false;
+  for (let unit = 0; unit < 1.0; unit += 0.05) {
+    const pick = pickNextWatchLane(WATCH_LANE_STAND_PERCH, {
+      posture: "stand",
+      sessionAgeMs: WATCH_STAND_RAMP_MS,
+      consecutiveStandBeats: 2,
+      randomUnit: 0.2,
+      randomUnitDuration: unit,
+    });
+    if (pick.laneId === WATCH_LANE_WALK_NUDGES) sawWalk = true;
+  }
+  assert(sawWalk, "walk nudges should occur occasionally on standing beats");
+
+  // Transitions run exactly one loop; dwells are always loop-aligned.
+  const transition = pickNextWatchLane(null, { posture: "sit", sessionAgeMs: WATCH_STAND_RAMP_MS, randomUnit: 0.01 });
+  assertEqual(transition.loops, 1, "a posture transition should play exactly one loop");
+  for (const sample of [staySeated, getUp, firstStandBeat, transition]) {
     const clip = LANE_VISUAL_BINDINGS[sample.laneId].clip;
     const loopMs = loopDurationMs(clip);
     assert(
@@ -164,34 +230,21 @@ function testLaneSelectionDeterminism() {
       `lane ${sample.laneId} dwell must be integer loops of its clip (${sample.durationMs} ms / ${loopMs} ms)`
     );
   }
-
-  // First lane (no history) picks deterministically.
-  const first = pickNextWatchLane(null, { anchorWidthPx: 1200, randomUnit: 0.5 });
-  assert(LANE_ORDER.includes(first.laneId), "first lane selection must be a known lane");
+  // Calm cadence: sits are the longest dwell (operator: "less energetic").
+  const sitCadence = WATCH_LANE_CADENCE[WATCH_LANE_SIT_PERCH];
+  const walkCadence = WATCH_LANE_CADENCE[WATCH_LANE_WALK_NUDGES];
+  assert(
+    sitCadence.loopsMin > walkCadence.loopsMax ||
+      sitCadence.loopsMin * loopDurationMs("Sit") > walkCadence.loopsMax * loopDurationMs("Walk"),
+    "sit perch cadence should outlast walk nudge cadence (calm watch session)"
+  );
 }
 
-function testLaneEligibilityAndFallback() {
-  assert(isLaneEligible(WATCH_LANE_WINDOW_PERCH, { anchorWidthPx: 0 }), "perch is always eligible");
-  assert(isLaneEligible(WATCH_LANE_WINDOW_EDGE_PATROL, { anchorWidthPx: 400 }), "patrol eligible at wide anchor");
-  assert(!isLaneEligible(WATCH_LANE_WINDOW_EDGE_PATROL, { anchorWidthPx: 120 }), "patrol suppressed on narrow anchor");
-  assert(isLaneEligible(WATCH_LANE_WINDOW_RUN_BOUNCE, { anchorWidthPx: 900 }), "run-bounce eligible at wide anchor");
-  assert(!isLaneEligible(WATCH_LANE_WINDOW_RUN_BOUNCE, { anchorWidthPx: 300 }), "run-bounce suppressed on narrow anchor");
-
-  // Degenerate case: narrow anchor forces explicit perch fallback.
-  const narrow = pickNextWatchLane(WATCH_LANE_WINDOW_EDGE_PATROL, { anchorWidthPx: 120, randomUnit: 0.5 });
-  assertEqual(narrow.laneId, WATCH_LANE_WINDOW_PERCH, "narrow anchor should fall back to perch");
-  assertEqual(
-    narrow.fallbackReason,
-    WATCH_DECISION_REASONS.watchLaneFallbackPerch,
-    "narrow anchor fallback should carry explicit reason"
-  );
-
-  const wide = pickNextWatchLane(WATCH_LANE_WINDOW_EDGE_PATROL, { anchorWidthPx: 1200, randomUnit: 0.5 });
-  assertEqual(
-    wide.fallbackReason,
-    WATCH_DECISION_REASONS.none,
-    "wide anchor selection should not carry a fallback reason"
-  );
+function testLaneEligibility() {
+  for (const laneId of LANE_ORDER) {
+    assert(isLaneEligible(laneId), `lane ${laneId} should be eligible`);
+  }
+  assert(!isLaneEligible("not_a_lane"), "unknown lane ids should not be eligible");
 }
 
 function testPatrolMoveGeometry() {
@@ -213,68 +266,34 @@ function testPatrolMoveGeometry() {
   );
 }
 
-function testRunBounceMoveGeometry() {
-  const toRight = resolveWatchRunBounceMove({ petX: 100, windowCenterX: 900, randomUnit: 0.5 });
-  const toLeft = resolveWatchRunBounceMove({ petX: 100, windowCenterX: 50, randomUnit: 0.5 });
-  assert(toRight.targetX > toRight.fromX, "bounce should run toward window center on the right");
-  assert(toLeft.targetX < toLeft.fromX, "bounce should run toward window center on the left");
-  assert(
-    toRight.distance >= 48 && toRight.distance <= 200,
-    "bounce distance must stay bounded"
-  );
-  const noWindow = resolveWatchRunBounceMove({ petX: 100, windowCenterX: null, randomUnit: 0.9 });
-  assert(noWindow.targetX > noWindow.fromX, "bounce without window center should still produce a bounded move");
-}
-
 function testLaneVisualBindings() {
-  assertEqual(
-    resolveWatchLaneVisual({ laneId: WATCH_LANE_WINDOW_EDGE_PATROL }).clip,
-    "Walk",
-    "patrol lane should use the Walk clip"
-  );
-  assertEqual(
-    resolveWatchLaneVisual({ laneId: WATCH_LANE_WINDOW_RUN_BOUNCE }).clip,
-    "Run",
-    "run-bounce lane should use the Run clip"
-  );
-  assertEqual(
-    resolveWatchLaneVisual({ laneId: WATCH_LANE_WINDOW_PERCH }).clip,
-    "Stand",
-    "perch lane should use the Stand clip (slice-3 placeholder)"
-  );
+  assertEqual(resolveWatchLaneVisual({ laneId: WATCH_LANE_SIT_PERCH }).clip, "Sit", "sit perch lane should use the Sit clip");
+  assertEqual(resolveWatchLaneVisual({ laneId: WATCH_LANE_STAND_PERCH }).clip, "Stand", "stand perch lane should use the Stand clip");
+  assertEqual(resolveWatchLaneVisual({ laneId: WATCH_LANE_GET_UP }).clip, "GetUp", "get-up lane should use the GetUp clip");
+  assertEqual(resolveWatchLaneVisual({ laneId: WATCH_LANE_SIT_DOWN }).clip, "SitDown", "sit-down lane should use the SitDown clip");
   assertEqual(
     resolveWatchLaneVisual({ laneId: "unknown_lane" }).clip,
-    "Stand",
-    "unknown lanes should degrade to the perch visual binding"
+    "Sit",
+    "unknown lanes should degrade to the sit perch visual binding"
   );
   assertEqual(
-    resolveWatchLaneVisual({ laneId: WATCH_LANE_WINDOW_EDGE_PATROL }).direction,
+    resolveWatchLaneVisual({ laneId: WATCH_LANE_SIT_PERCH }).direction,
     "Up",
     "lane visuals stay screen-facing (Up) by default"
   );
   assertEqual(
-    resolveWatchLaneVisual({ laneId: WATCH_LANE_WINDOW_EDGE_PATROL, direction: "Left" }).direction,
+    resolveWatchLaneVisual({ laneId: WATCH_LANE_WALK_NUDGES, direction: "Left" }).direction,
     "Left",
     "lane visuals accept an explicit facing direction override"
   );
 }
 
 function testLaneReasonsAndRemaining() {
-  assertEqual(
-    laneReasonFor(WATCH_LANE_WINDOW_EDGE_PATROL),
-    WATCH_DECISION_REASONS.watchBehaviorEdgePatrol,
-    "patrol lane should map to its explicit reason"
-  );
-  assertEqual(
-    laneReasonFor(WATCH_LANE_WINDOW_RUN_BOUNCE),
-    WATCH_DECISION_REASONS.watchBehaviorRunBounce,
-    "run-bounce lane should map to its explicit reason"
-  );
-  assertEqual(
-    laneReasonFor(WATCH_LANE_WINDOW_PERCH),
-    WATCH_DECISION_REASONS.watchBehaviorPerch,
-    "perch lane should map to its explicit reason"
-  );
+  assertEqual(laneReasonFor(WATCH_LANE_SIT_PERCH), WATCH_DECISION_REASONS.watchBehaviorSitPerch, "sit perch should map to its reason");
+  assertEqual(laneReasonFor(WATCH_LANE_STAND_PERCH), WATCH_DECISION_REASONS.watchBehaviorStandPerch, "stand perch should map to its reason");
+  assertEqual(laneReasonFor(WATCH_LANE_WALK_NUDGES), WATCH_DECISION_REASONS.watchBehaviorWalkNudges, "walk nudge should map to its reason");
+  assertEqual(laneReasonFor(WATCH_LANE_GET_UP), WATCH_DECISION_REASONS.watchBehaviorGetUpTransition, "get-up should map to its transition reason");
+  assertEqual(laneReasonFor(WATCH_LANE_SIT_DOWN), WATCH_DECISION_REASONS.watchBehaviorSitDownTransition, "sit-down should map to its transition reason");
 
   assertEqual(laneRemainingMs(1000, 5000, 3000), 3000, "remaining ms should count down correctly");
   assertEqual(laneRemainingMs(1000, 5000, 7000), 0, "remaining ms should clamp at zero");
@@ -282,14 +301,14 @@ function testLaneReasonsAndRemaining() {
 
   const snapshot = buildWatchBehaviorSnapshot({
     active: true,
-    laneId: WATCH_LANE_WINDOW_EDGE_PATROL,
+    laneId: WATCH_LANE_SIT_PERCH,
     laneActivatedAtMs: 1000,
     laneDurationMs: 5000,
     windowId: "0x1",
     sourceAppLabel: "Microsoft Edge",
     nowMs: 3000,
   });
-  assertEqual(snapshot.laneId, WATCH_LANE_WINDOW_EDGE_PATROL, "snapshot should carry the lane id");
+  assertEqual(snapshot.laneId, WATCH_LANE_SIT_PERCH, "snapshot should carry the lane id");
   assertEqual(snapshot.laneRemainingMs, 3000, "snapshot should compute remaining lane time");
   const empty = buildWatchBehaviorSnapshot({ active: false });
   assertEqual(empty.laneId, null, "idle snapshot should have no lane");
@@ -391,10 +410,10 @@ function run() {
   testLoopCadenceProfiles();
   testLaneCatalogIntegrity();
   testWatchTargetResolution();
-  testLaneSelectionDeterminism();
-  testLaneEligibilityAndFallback();
+  testStandChanceRamp();
+  testPostureStateMachine();
+  testLaneEligibility();
   testPatrolMoveGeometry();
-  testRunBounceMoveGeometry();
   testLaneVisualBindings();
   testLaneReasonsAndRemaining();
   testBoredLaneCatalogIntegrity();

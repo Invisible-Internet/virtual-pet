@@ -56,7 +56,7 @@
     "obsidianVaultRoot": "W:\\AI\\OpenClaw\\Memory\\Vault"
   },
   "behavior": {
-    "boredomIntervalMs": 150000
+    "boredomIntervalMs": 300000
   },
   "roaming": {
     "mode": "desktop",

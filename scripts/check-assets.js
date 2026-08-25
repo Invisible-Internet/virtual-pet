@@ -32,6 +32,9 @@ const REQUIRED_PLACEHOLDER_STATES = Object.freeze([
   "Fidget",
   "Sit",
   "Stand",
+  "SitAlt",
+  "GetUp",
+  "SitDown",
 ]);
 
 function asPositiveInt(value, fallback) {

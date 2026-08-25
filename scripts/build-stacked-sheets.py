@@ -1,24 +1,30 @@
 #!/usr/bin/env python
 """Build stacked direction sheets + hue-shifted placeholder states.
 
-14b slice 3:
+14b slice 3/4:
   - Converts each core state from 8 per-direction PNGs into ONE stacked
-    sheet: 8 rows x N columns, rows in the standard sprite-sheet order
+    sheet: 8 rows x N cols, rows in the standard sprite-sheet order
     (manifest direction order: Down, DownRight, Right, UpRight, Up,
     UpLeft, Left, DownLeft - i.e. South-first, clockwise).
-  - Creates 5 placeholder states for the Bored micro-BT, copied from
-    existing animations with a duotone tint each (luminance-preserving,
-    so original shading survives but every sheet is visually distinct):
-      Pace   <- Walk      (steel blue)
-      Sleep  <- Roll      (purple)
-      Fidget <- Walk      (orange)
-      Sit    <- IdleReady (emerald)
-      Stand  <- IdleReady (cyan)
-  - The old per-direction files are removed (git holds history; the
-    manifest now references only stacked sheets).
+  - Builds placeholder states by copying existing animations with a
+    hue-rotate + saturation lift (duotone tinting was rejected - the
+    character's orange jacket swallows orange tints). Sources are read
+    from the STACKED core sheets (slice-3+ layout), so re-running after
+    the per-direction files are gone is supported.
+
+Placeholder states:
+  Pace    <- Walk      (hue +160, cyan)
+  Sleep   <- Roll      (hue +250, purple; keeps sleepZ overlay in-app)
+  Fidget  <- Walk      (hue +35, yellow)
+  Sit     <- IdleReady (hue +100, green)
+  Stand   <- IdleReady (hue +190, teal)
+  SitAlt  <- IdleReady (hue +280, magenta)   [slice 4 - watch sit pose 2]
+  GetUp   <- Run       (hue +300, coral; 13-frame transition loop) [slice 4]
 
 Usage:
-  python scripts/build-stacked-sheets.py [--keep-old]
+  python scripts/build-stacked-sheets.py            # full (core + placeholders + remove old)
+  python scripts/build-stacked-sheets.py --keep-old # keep per-direction originals (if present)
+  python scripts/build-stacked-sheets.py --placeholders-only  # rebuild placeholders only
 """
 
 import os
@@ -37,19 +43,7 @@ DIRECTIONS = ["Down", "DownRight", "Right", "UpRight", "Up", "UpLeft", "Left", "
 
 CORE_STATES = ["IdleReady", "Walk", "Run", "Jump", "RunningJump", "Roll", "Grabbed"]
 
-# Placeholder states: new_name -> (source_state, hue_offset_deg, sat_factor, label)
-# Hue rotate (RGB -> HSV -> hue+shift -> RGB) plus a saturation lift, so every
-# placeholder keeps the source animation's shading but reads as a totally
-# different character palette until bespoke art lands.
-PLACEHOLDERS = {
-    "Pace": ("Walk", 160, 1.25, "#Pace-cyan (hue +160)"),
-    "Sleep": ("Roll", 250, 1.2, "#Sleep-purple (hue +250)"),
-    "Fidget": ("Walk", 35, 1.3, "#Fidget-yellow (hue +35)"),
-    "Sit": ("IdleReady", 100, 1.25, "#Sit-green (hue +100)"),
-    "Stand": ("IdleReady", 190, 1.25, "#Stand-teal (hue +190)"),
-}
-
-# Per core state: (frameCount, fps, loops, next_state_or_None)
+# Per state: (frameCount, fps, loops, next_state_or_None)
 STATE_TIMING = {
     "IdleReady": (9, 8, True, None),
     "Walk": (9, 10, True, None),
@@ -58,32 +52,113 @@ STATE_TIMING = {
     "RunningJump": (8, 12, False, "Run"),
     "Roll": (10, 14, True, None),
     "Grabbed": (5, 7, True, None),
+    "Pace": (9, 10, True, None),
+    "Sleep": (10, 14, True, None),
+    "Fidget": (9, 10, True, None),
+    "Sit": (9, 8, True, None),
+    "Stand": (9, 8, True, None),
+    "SitAlt": (9, 8, True, None),
+    "GetUp": (9, 10, True, None),
+    "SitDown": (9, 10, True, None),
+}
+
+# Placeholder states: name -> (source_state, hue_offset_deg, sat_factor, label)
+PLACEHOLDERS = {
+    "Pace": ("Walk", 160, 1.25, "#Pace-cyan (hue +160)"),
+    "Sleep": ("Roll", 250, 1.2, "#Sleep-purple (hue +250)"),
+    "Fidget": ("Walk", 35, 1.3, "#Fidget-yellow (hue +35)"),
+    "Sit": ("IdleReady", 100, 1.25, "#Sit-green (hue +100)"),
+    "Stand": ("IdleReady", 190, 1.25, "#Stand-teal (hue +190)"),
+    "SitAlt": ("IdleReady", 280, 1.25, "#SitAlt-magenta (hue +280)"),
+    "GetUp": ("Run", 300, 1.05, "#GetUp-coral (hue +300, 9-frame transition loop)"),
+    "SitDown": ("Run", 300, 1.05, "#SitDown-coral (hue +300, reversed-phase transition)"),
 }
 
 CELL = (256, 256)
-COLUMNS = 4
+COLUMNS = 4  # legacy per-direction layout column count (pre-slice-3)
 
 
-def slice_frames(state, direction, frame_count, cell_size=CELL):
-    """Return list of RGBA frame Images for one state/direction."""
+def slice_frames_from_perdirection(state, direction, frame_count, cell_size=CELL):
+    """Legacy source read: one 4-col per-direction sheet."""
     path = os.path.join(CHAR_DIR, f"{PREFIX}_{state}_{direction}.png")
     if not os.path.exists(path):
         raise FileNotFoundError(f"missing {path}")
     src = Image.open(path).convert("RGBA")
-    cw = cell_size[0]
-    cols = [c for c in range(COLUMNS)]
     rows_needed = (frame_count + COLUMNS - 1) // COLUMNS
     expected_h = rows_needed * cell_size[1]
-    if src.size[0] != COLUMNS * cw or src.size[1] < expected_h:
-        raise ValueError(
-            f"{path} is {src.size}, expected at least ({COLUMNS * cw}, {expected_h})"
-        )
+    if src.size[0] != COLUMNS * cell_size[0] or src.size[1] < expected_h:
+        raise ValueError(f"{path} is {src.size}, expected >= ({COLUMNS * cell_size[0]}, {expected_h})")
     frames = []
     for idx in range(frame_count):
-        x = (idx % COLUMNS) * cw
+        x = (idx % COLUMNS) * cell_size[0]
         y = (idx // COLUMNS) * cell_size[1]
-        frames.append(src.crop((x, y, x + cw, y + cell_size[1])))
+        frames.append(src.crop((x, y, x + cell_size[0], y + cell_size[1])))
     return frames
+
+
+def slice_frames_from_stacked(state, frame_count, cell_size=CELL):
+    """Slice-3+ source read: one stacked sheet (row = direction)."""
+    path = os.path.join(CHAR_DIR, f"{PREFIX}_{state}.png")
+    if not os.path.exists(path):
+        raise FileNotFoundError(f"missing stacked sheet {path}")
+    src = Image.open(path).convert("RGBA")
+    per_direction = []
+    for d_idx in range(len(DIRECTIONS)):
+        row_y = d_idx * cell_size[1]
+        frames = []
+        for idx in range(frame_count):
+            x = (idx % 16) * cell_size[0]
+            y = row_y + (idx // 16) * cell_size[1]
+            frames.append(src.crop((x, y, x + cell_size[0], y + cell_size[1])))
+        per_direction.append(frames)
+    return per_direction
+
+
+def build_core(state, frame_count=None):
+    frame_count = frame_count or STATE_TIMING[state][0]
+    per_direction = []
+    for direction in DIRECTIONS:
+        per_direction.append(slice_frames_from_perdirection(state, direction, frame_count))
+    for frames in per_direction:
+        if len(frames) != frame_count:
+            raise ValueError(f"{state}: inconsistent frame count")
+    path, size = stack_sheet(per_direction, state)
+    print(f"  {state}: {path}  {size[0]}x{size[1]}")
+    return path
+
+
+def transition_sequence(name, frames):
+    """Palindromic 9-frame transition loops (seamless at the loop boundary).
+
+    GetUp  = 0,1,2,3,4,3,2,1,0  (push up, settle, rest)
+    SitDown= 4,3,2,1,0,1,2,3,4  (settle, push, rest - opposite phase)
+    Both loop back onto themselves (first == last), so the sprite
+    renderer's wraparound never hard-cuts.
+    """
+    n = len(frames)
+    order = (
+        [0, 1, 2, 3, 4, 3, 2, 1, 0]
+        if name == "GetUp"
+        else [4, 3, 2, 1, 0, 1, 2, 3, 4]
+    )
+    return [frames[i % n] for i in order]
+
+
+def build_placeholder(name, source, hue_offset_deg, sat_factor, label, per_direction_frames=None):
+    frame_count = STATE_TIMING[name][0]
+    if per_direction_frames is None:
+        per_direction_frames = slice_frames_from_stacked(source, STATE_TIMING[source][0])
+    out = []
+    for direction in DIRECTIONS:
+        d_idx = DIRECTIONS.index(direction)
+        frames = per_direction_frames[d_idx][:frame_count]
+        if name in ("GetUp", "SitDown"):
+            frames = transition_sequence(name, frames)
+        frames = tint_frames(frames, hue_offset_deg, sat_factor)
+        out.append(frames)
+    path, size = stack_sheet(out, name)
+    print(f"  {name} <- {source} {label}: {path}  {size[0]}x{size[1]}")
+    return path
 
 
 def _rgb_to_hsv(rgb):
@@ -93,7 +168,6 @@ def _rgb_to_hsv(rgb):
     delta = cmax - cmin
     h = np.zeros_like(cmax)
     nz = delta > 1e-6
-    # Standard RGB->H piecewise (h in [0, 1)).
     m = nz & (cmax == r)
     h[m] = ((g[m] - b[m]) / delta[m]) % 6.0
     m = nz & (cmax == g) & ~m
@@ -125,19 +199,14 @@ def _hsv_to_rgb(h, s, v):
     m = i == 3
     r[m], g[m], b[m] = p[m], q[m], v[m]
     m = i == 4
-    r[m], g[m], b[m] = t[m], p[m], v[m]
+    r[m], g[m], b[m] = t[m], p[m], q[m]
     m = i == 5
     r[m], g[m], b[m] = v[m], p[m], q[m]
     return np.stack([r, g, b], axis=-1)
 
 
 def tint_frames(frames, hue_offset_deg, sat_factor=1.15):
-    """Hue-rotate every frame (HSV hue += offset, saturation * factor).
-
-    Preserves the source animation's luminance/shading structure while
-    rotating every hue in the palette, so each placeholder state reads as
-    a different color identity at a glance.
-    """
+    """Hue-rotate every frame (HSV hue += offset, saturation * factor)."""
     offset = (hue_offset_deg % 360.0) / 360.0
     out = []
     for frame in frames:
@@ -154,12 +223,7 @@ def tint_frames(frames, hue_offset_deg, sat_factor=1.15):
 
 
 def stack_sheet(frames, suffix):
-    """Stack all 8 directions as rows into one sheet file; returns path.
-
-    Row-major layout (the sprite-sheet convention we adopted): row =
-    direction (manifest order, South-first clockwise), cells within a row =
-    frames left-to-right. One row per direction, N columns.
-    """
+    """Stack all 8 directions as rows into one sheet file; returns (path, size)."""
     rows = len(DIRECTIONS)
     cw, ch = CELL
     total_cols = max(len(direction_frames) for direction_frames in frames)
@@ -170,31 +234,6 @@ def stack_sheet(frames, suffix):
     path = os.path.join(CHAR_DIR, f"{PREFIX}_{suffix}.png")
     sheet.save(path, optimize=True)
     return path, sheet.size
-
-
-def build_core(state):
-    frame_count = STATE_TIMING[state][0]
-    per_direction = []
-    for direction in DIRECTIONS:
-        per_direction.append(slice_frames(state, direction, frame_count))
-    for frames in per_direction:
-        if len(frames) != frame_count:
-            raise ValueError(f"{state}: inconsistent frame count")
-    path, size = stack_sheet(per_direction, state)
-    print(f"  {state}: {path}  {size[0]}x{size[1]}")
-    return path
-
-
-def build_placeholder(name, source, hue_offset_deg, sat_factor, label):
-    frame_count = STATE_TIMING[source][0]
-    per_direction = []
-    for direction in DIRECTIONS:
-        frames = slice_frames(source, direction, frame_count)
-        frames = tint_frames(frames, hue_offset_deg, sat_factor)
-        per_direction.append(frames)
-    path, size = stack_sheet(per_direction, name)
-    print(f"  {name} <- {source} {label}: {path}  {size[0]}x{size[1]}")
-    return path
 
 
 def remove_old(state_list):
@@ -210,17 +249,22 @@ def remove_old(state_list):
 
 def main():
     keep_old = "--keep-old" in sys.argv
-    print("Building stacked direction sheets (rows = directions, standard S-first CW order)...")
-    for state in CORE_STATES:
-        build_core(state)
-    print("Building hue-shifted placeholder states...")
+    placeholders_only = "--placeholders-only" in sys.argv
+
+    if not placeholders_only:
+        print("Building stacked direction sheets (rows = directions, standard S-first CW order)...")
+        for state in CORE_STATES:
+            build_core(state)
+
+    print("Building hue-shifted placeholder states (sources read from stacked sheets)...")
     for name, (source, hue_offset, sat_factor, label) in PLACEHOLDERS.items():
         build_placeholder(name, source, hue_offset, sat_factor, label)
-    if not keep_old:
+
+    if not placeholders_only and not keep_old:
         print("Removing per-direction files...")
         remove_old(CORE_STATES)
     else:
-        print("Keeping per-direction files (--keep-old).")
+        print("Keeping per-direction files." if keep_old else "Placeholders-only run (no core rebuild).")
     print("done.")
 
 

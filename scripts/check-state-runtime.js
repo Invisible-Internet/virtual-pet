@@ -431,6 +431,59 @@ function testBoredLaneHoldUntilReactivated() {
   assertEqual(snapshot.currentState, "Idle", "non-held Bored should still expire to the default state");
 }
 
+function testBoredClipAvailabilityGate() {
+  // 14b slice-3 field-test regression: the "pet stayed on the same idle
+  // animation the whole time" symptom. Its root cause was a runtime built
+  // from a STALE clip allowlist (the pre-slice 7-state manifest) that
+  // silently stripped every placeholder clip (Fidget/Pace/Sleep/Sit/Stand)
+  // down to the IdleReady fallback. The override must fall back EXPLICITLY
+  // (visualFallbackUsed + fallbackReasons) so the always-on state log can
+  // surface it — never silently look like "nothing changed".
+  const clock = createClock(12000);
+  const staleRuntime = createStateRuntime({
+    now: () => clock.now(),
+    availableClipIds: [
+      "IdleReady",
+      "Walk",
+      "Run",
+      "Jump",
+      "RunningJump",
+      "Roll",
+      "Grabbed",
+    ],
+    scheduleTimeout: () => null,
+    clearScheduledTimeout: () => {},
+  });
+  staleRuntime.start();
+  const stale = staleRuntime.activateState("Bored", {
+    source: "media",
+    reason: "media_watch_bored",
+    visualOverrides: { clip: "Fidget", direction: "Down" },
+    holdUntilReactivated: true,
+  });
+  assertEqual(stale.currentState, "Bored", "stale-allowlist Bored activation should still activate");
+  assertEqual(stale.visual.clip, "IdleReady", "unavailable Fidget clip must fall back to IdleReady");
+  assert(stale.visualFallbackUsed === true, "stale-allowlist clip override must be flagged as a visual fallback");
+  assert(
+    Array.isArray(stale.fallbackReasons) &&
+      stale.fallbackReasons.includes("clip:Fidget"),
+    "stale-allowlist fallback must name the unavailable clip"
+  );
+
+  // With the full manifest clip list (the live main.js path), the same
+  // override survives untouched — the Bored beat visibly uses its clip.
+  const current = createRuntime(createClock(12000));
+  current.start();
+  const ok = current.activateState("Bored", {
+    source: "media",
+    reason: "media_watch_bored",
+    visualOverrides: { clip: "Fidget", direction: "Down" },
+    holdUntilReactivated: true,
+  });
+  assertEqual(ok.visual.clip, "Fidget", "full-allowlist Fidget clip must survive the availability gate");
+  assert(ok.visualFallbackUsed === false, "full-allowlist clip override must not be flagged as a fallback");
+}
+
 function run() {
   testStartupState();
   testReadingState();
@@ -445,6 +498,7 @@ function run() {
   testFreshRssReadingState();
   testMediaWatchModeLaneVisualOverrides();
   testBoredLaneHoldUntilReactivated();
+  testBoredClipAvailabilityGate();
   console.log("[state-runtime] checks passed");
 }
 

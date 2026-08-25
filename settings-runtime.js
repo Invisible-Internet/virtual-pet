@@ -23,7 +23,7 @@ const {
 
 // 14b iteration: how long continuous media watch stays "engaged" before the
 // Bored state takes over (boredness timer). Operator-tunable in Settings.
-const DEFAULT_BEHAVIOR_BOREDOM_INTERVAL_MS = 150000;
+const DEFAULT_BEHAVIOR_BOREDOM_INTERVAL_MS = 300000;
 const MIN_BEHAVIOR_BOREDOM_INTERVAL_MS = 30000;
 const MAX_BEHAVIOR_BOREDOM_INTERVAL_MS = 3600000;
 

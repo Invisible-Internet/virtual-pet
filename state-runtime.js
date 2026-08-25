@@ -800,6 +800,7 @@ class StateRuntime {
       currentState: snapshot.currentState,
       phase: snapshot.phase,
       reason: snapshot.reason,
+      source: snapshot.source,
       visualClip: snapshot.visual?.clip || "IdleReady",
       visualFallbackUsed: snapshot.visualFallbackUsed,
     });

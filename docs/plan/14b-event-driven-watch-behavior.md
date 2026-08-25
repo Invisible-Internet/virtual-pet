@@ -219,6 +219,62 @@ to author; 3D export makes it natural). Documented for a future gated
 deliverable; the direction order adopted here is already the extension
 base for it.
 
+## Operator Feedback Spec Delta (2026-08-25, fourth review — watch calm + log trust)
+
+Fourth field pass, operator report: (1) Bored still played the same idle
+animation the whole time; (2) WatchMode cycled idle/walk/run far too often
+and too energetically — should mostly SIT, with standing as a slow
+rising chance; (3) "I think you are reading the logs wrong or looking at
+the wrong logs" — log reliability is an explicit requirement now.
+
+Locked decisions (operator, 2026-08-25):
+
+1. **WatchMode is calm and sit-dominant.** The watch session is a resting
+   posture, not a playground. Lanes redesign:
+   - `window_sit_perch` — **Sit** clip, dominant (6–12 loops ≈ 6.7–13s).
+   - `window_stand_perch` — **Stand** clip, reached only via the stand-up
+     draw (4–10 loops ≈ 5–10s).
+   - `window_walk_nudges` — **Walk**, short bounded step away and back
+     (2–5 loops ≈ 2–5s), minor garnish (~18%).
+   - `window_get_up_transition` / `window_sit_down_transition` — **GetUp**
+     / **SitDown** 9-frame palindrome placeholder loops (one 1.08s loop
+     each) that bridge pose changes so nothing snaps mid-motion.
+   - The old `window_perch_watch` / `window_edge_patrol` /
+     `window_run_bounce` lanes are retired.
+2. **Age-rising stand chance (operator idea, implemented as-is).**
+   `standChance = base(12%) + ramp(→50%)` linear over 8 minutes of
+   continuous watch. Low at session start, climbing while the session
+   holds. Deterministic per (posture, age, randomUnit).
+3. **Posture is the authority.** The next lane is derived from the
+   current posture (sit/stand) + the draws above, not from last-lane
+   cycling. First beat after standing up is guaranteed a full perch or
+   walk beat — no instant sit-down flip.
+4. **Bored default doubled to 300s** (watch boredom interval, settings
+   default + `settings-runtime` constant), per "WatchMode could go longer
+   before entering Bored".
+5. **Logs are evidence (requirement, not debug).** `pet-debug.log` now
+   writes UNCONDITIONALLY (no longer gated by `DIAGNOSTICS_ENABLED`):
+   - `[pet-state] stateChanged state=X clip=Y [requestedClip=Z]
+     [visualFallback=...] reason=... source=...` on EVERY activation —
+     including same-state re-activations with new clips (the beat trail)
+   - `[pet-watch] <event> <detail>` for session beats (lane starts,
+     boredom, session start/end)
+   ISO-UTC timestamps. Console `[pet-state]` lines remain (abbreviated).
+6. **Bored "same animation" = confirmed BUG + fixed.** Root cause: the
+   running app's sprite-manifest allowlist (7 core states) silently
+   stripped every placeholder clip (Fidget/Pace/Sleep/Sit/Stand) down to
+   IdleReady via the state-runtime availability fallback — beats cycled
+   fine behind the scenes but every beat LOOKED like IdleReady. Fixes:
+   - `main.js` `getAvailableSpriteStateIds` fallback list now includes the
+     placeholder states (`REQUIRED_SPRITE_STATES` + 8 placeholders), so a
+     manifest-read failure can no longer silently drop lane clips
+   - clip-availability fallbacks are now VISIBLE: the state log carries
+     `clip=` / `requestedClip=` / `visualFallback=...` and a console
+     warning fires on every fallback — no more quiet "nothing changed"
+   - regression test `testBoredClipAvailabilityGate` (stale 7-clip
+     allowlist must flag `clip:Fidget` fallback; full allowlist must
+     preserve the clip)
+
 ## Implementation Slice (Mandatory)
 - First slice shipped (Spec Gate passed `2026-08-24`; Build Gate passed `2026-08-24`):
   - new pure policy module `watch-behavior-policy.js`:
@@ -354,10 +410,10 @@ base for it.
 - `2026-08-25`: AGENTS.md `Current Workflow Snapshot` update for the third slice BLOCKED by a protected-file approval-prompt timeout (no user consent registered); defer the snapshot write to the next session with an approved consent card. Tracker + this deliverable doc are already synced; the AGENTS.md snapshot text to apply is prepared and is the snapshot section itself (gate state: Spec passed, Build passed (3 slices), Acceptance pending third pass; third-slice outcome block as recorded in the 14b doc).
 
 ## Gate Status
-- `Spec Gate`: `passed` (`2026-08-24`; operator reviewed drafted deliverable as-is; second-review spec delta locked same day)
-- `Build Gate`: `passed` (`2026-08-25`; three slices implemented, checks green, demoable via media playback + `Status -> Behavior Runtime`)
-- `Acceptance Gate`: `pending` (third operator field-test pass required after Bored churn fix + sheet restructure)
-- `Overall`: `implementing` (iteration slice shipped; awaiting operator acceptance)
+- `Spec Gate`: `passed` (`2026-08-24`; operator reviewed drafted deliverable as-is; second-review spec delta locked same day; third + fourth review deltas locked `2026-08-25`)
+- `Build Gate`: `passed` (`2026-08-25`; four slices implemented, checks green, demoable via media playback + `Status -> Behavior Runtime`)
+- `Acceptance Gate`: `pending` (fifth operator field-test pass: calm sit-dominant WatchMode + Bored beat trail in `pet-debug.log` + GetUp/SitDown transitions)
+- `Overall`: `implementing` (fourth iteration slice shipped; log reliability + Bored clip-availability fixes in; awaiting operator acceptance)
 
 ## Change Log
 - `2026-03-08`: File created from post-`14ab` handoff planning.
@@ -371,3 +427,4 @@ base for it.
 - `2026-08-24`: AGENTS.md `Current Workflow Snapshot` synced after operator consent (spec delta + both slice outcomes + gate state); tracker + deliverable + AGENTS.md aligned for the second operator field-test pass.
 - `2026-08-25`: Operator third review: Bored churn bug (`Bored -> Idle -> Bored` flicker; same animation the whole time) + sprite-sheet restructure request (row-stacked direction stacks, S-first CW convention, 16-dir discussion, five hue-shifted placeholder states). Third spec delta locked (iteration scope; 16-dir explicitly deferred).
 - `2026-08-25`: Third implementation slice shipped: `holdUntilReactivated` state-runtime hold (churn fix + deterministic regression test), frozen per-beat Bored visuals (no mid-beat clip swaps), loop-count cadence for WatchMode + Bored lane families, all sheets converted to row-stacked single files (manifest v2 `row_per_direction`; loader + `check-assets.js` layout-aware), five hue-tinted placeholder states (`Pace`/`Sleep`/`Fidget`/`Sit`/`Stand`) via `scripts/build-stacked-sheets.py`, rewatch Sit/Stand parity alternation, ~15% Pace roam legs, renderer per-frame desaturation retired. Checks green: `check:syntax`, `check:contracts` (27), `check:acceptance` -> `29/29`; live runtime regression verified (held Bored survives dwell; bare Bored still expires to Idle).
+- `2026-08-25`: Operator fourth field review: (a) Bored STILL same-animation-the-whole-time — traced to the state-runtime clip-availability gate silently stripping placeholder clips when a session started before the manifest update (stale 7-state allowlist); fixed (availability list + `visualFallback=` visibility in the state log + `testBoredClipAvailabilityGate` regression). (b) WatchMode too energetic / too fast — four-review spec delta locked and implemented as the calm posture state machine (`window_sit_perch` dominant, `window_stand_perch` + `window_walk_nudges`, `window_get_up/sit_down_transition` one-loop GetUp/SitDown placeholder beats, age-rising stand chance 12% -> 50% over 8 min, watch boredom interval default 150s -> 300s). (c) Log reliability: `pet-debug.log` now always-on with ISO timestamps + `clip=`/`reason`/`source` + `[pet-watch]` beat lines (no longer gated by `DIAGNOSTICS_ENABLED`); Bored lane start/end logged via `recordWatchSessionEvent`. New placeholder assets (`SitAlt` magenta, `GetUp`/`SitDown` coral palindromic 9-frame transitions) + manifest v2 `sheetLayout: row_per_direction` (15 states); `check-assets.js` + `REQUIRED_SPRITE_STATES` extended. Deterministic coverage rewritten for the calm cadence + posture state machine. Checks green: `check:syntax`, `check:contracts` (27), `check:acceptance` -> `29/29`; live boot verified (renderer healthy, no `visualFallback` warnings, `clip=` present in `pet-debug.log`). Build Gate re-passed pending; Acceptance Gate pending on the fifth operator field-pass.

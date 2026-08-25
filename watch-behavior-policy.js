@@ -20,9 +20,18 @@
 // millisecond window — so every lane change lands on a natural animation
 // boundary and nothing hops in and out mid-motion.
 
-const WATCH_LANE_WINDOW_PERCH = "window_perch_watch";
-const WATCH_LANE_WINDOW_EDGE_PATROL = "window_edge_patrol";
-const WATCH_LANE_WINDOW_RUN_BOUNCE = "window_run_bounce";
+// 14b slice 4 (operator field-test feedback): the watch session is CALM
+// and background-y. The pet settles into a SIT and stays there; over the
+// session age, the probability of standing up rises (curiosity), and
+// standing brings the option to take a short walk. Transitions are
+// explicit placeholder states (GetUp / SitDown) between the poses.
+// The old energetic "run bounce" lane is retired.
+const WATCH_LANE_SIT_PERCH = "window_sit_perch";
+const WATCH_LANE_STAND_PERCH = "window_stand_perch";
+const WATCH_LANE_WALK_NUDGES = "window_walk_nudges";
+
+const WATCH_LANE_GET_UP = "window_get_up_transition";
+const WATCH_LANE_SIT_DOWN = "window_sit_down_transition";
 
 // Bored sub-modes (14b). Purely decorative micro-BT on top of an active media
 // watch: the pet stops being "engaged" and performs small disinterested beats
@@ -49,8 +58,13 @@ const CLIP_LOOP_PROFILE = Object.freeze({
   Sleep: Object.freeze({ frames: 10, fps: 14 }),
   Fidget: Object.freeze({ frames: 9, fps: 10 }),
   Sit: Object.freeze({ frames: 9, fps: 8 }),
+  SitAlt: Object.freeze({ frames: 9, fps: 8 }),
   Stand: Object.freeze({ frames: 9, fps: 8 }),
+  GetUp: Object.freeze({ frames: 9, fps: 10 }),
+  SitDown: Object.freeze({ frames: 9, fps: 10 }),
 });
+// One-off transition beats between watch poses (not a loop-cadence dwell).
+const WATCH_TRANSITION_DWELL_MS = 1080; // one full 9f / 10fps transition loop
 
 function loopDurationMs(clipId) {
   const profile = CLIP_LOOP_PROFILE[clipId];
@@ -62,10 +76,21 @@ function loopDurationMs(clipId) {
 // Ranges keep ambient beats on the order of a few seconds — noticeable when
 // you look, unobtrusive most of the time.
 const WATCH_LANE_CADENCE = Object.freeze({
-  [WATCH_LANE_WINDOW_PERCH]: Object.freeze({ loopsMin: 1, loopsMax: 3 }),
-  [WATCH_LANE_WINDOW_EDGE_PATROL]: Object.freeze({ loopsMin: 2, loopsMax: 5 }),
-  [WATCH_LANE_WINDOW_RUN_BOUNCE]: Object.freeze({ loopsMin: 3, loopsMax: 8 }),
+  [WATCH_LANE_SIT_PERCH]: Object.freeze({ loopsMin: 6, loopsMax: 12 }),
+  [WATCH_LANE_STAND_PERCH]: Object.freeze({ loopsMin: 4, loopsMax: 10 }),
+  [WATCH_LANE_WALK_NUDGES]: Object.freeze({ loopsMin: 2, loopsMax: 5 }),
+  // One-shot posture transitions: exactly one transition loop.
+  [WATCH_LANE_GET_UP]: Object.freeze({ loopsMin: 1, loopsMax: 1 }),
+  [WATCH_LANE_SIT_DOWN]: Object.freeze({ loopsMin: 1, loopsMax: 1 }),
 });
+
+// Age model for the standing-up chance (slice 4, operator idea): a low
+// baseline that RISES the longer the pet has been watching.
+const WATCH_STAND_BASE_WEIGHT = 0.12;
+const WATCH_STAND_RAMP_WEIGHT = 0.38;
+const WATCH_STAND_RAMP_MS = 480000;
+// The walk nudge stays a minor garnish, never the dominant behavior.
+const WATCH_WALK_WEIGHT = 0.18;
 
 const BORED_LANE_CADENCE = Object.freeze({
   [BORED_LANE_FIDGET]: Object.freeze({ loopsMin: 2, loopsMax: 4 }),
@@ -86,12 +111,15 @@ const WATCH_DECISION_REASONS = Object.freeze({
   none: "none",
   watchBehaviorIdle: "watch_behavior_idle",
   watchBehaviorPerch: "watch_behavior_perch",
-  watchBehaviorEdgePatrol: "watch_behavior_edge_patrol",
-  watchBehaviorRunBounce: "watch_behavior_run_bounce",
+  watchBehaviorSitPerch: "watch_behavior_sit_perch",
+  watchBehaviorStandPerch: "watch_behavior_stand_perch",
+  watchBehaviorWalkNudges: "watch_behavior_walk_nudges",
+  watchBehaviorGetUpTransition: "watch_behavior_get_up_transition",
+  watchBehaviorSitDownTransition: "watch_behavior_sit_down_transition",
   watchSuppressedNotPlaying: "watch_suppressed_not_playing",
   watchSuppressedNoForeground: "watch_suppressed_no_foreground",
   watchSuppressedSensorDegraded: "watch_suppressed_media_sensor_degraded",
-  watchLaneFallbackPerch: "watch_lane_fallback_perch",
+  watchLaneFallbackSit: "watch_lane_fallback_sit",
   boredFidget: "bored_fidget",
   boredGlance: "bored_glance",
   boredRewatch: "bored_rewatch",
@@ -103,28 +131,49 @@ const WATCH_DECISION_REASONS = Object.freeze({
 
 // Fixed clip vocabulary (assets/characters/girl/manifest.json). Lanes only
 // remap WatchMode/Bored visual overrides; they never write states directly.
+// Slice-4 calm redesign: the watch session is settled and background-y —
+// a SIT is the resting posture, standing is a curiosity ramp, walking is a
+// rare short nudge, and the GetUp/SitDown transition beats bridge poses so
+// nothing snaps mid-motion. The old energetic run-bounce lane is retired.
 const LANE_VISUAL_BINDINGS = Object.freeze({
-  [WATCH_LANE_WINDOW_PERCH]: Object.freeze({
+  [WATCH_LANE_SIT_PERCH]: Object.freeze({
+    clip: "Sit",
+    direction: "Up",
+    movement: "hold",
+    posture: "sit",
+  }),
+  [WATCH_LANE_STAND_PERCH]: Object.freeze({
     clip: "Stand",
     direction: "Up",
     movement: "hold",
+    posture: "stand",
   }),
-  [WATCH_LANE_WINDOW_EDGE_PATROL]: Object.freeze({
+  [WATCH_LANE_WALK_NUDGES]: Object.freeze({
     clip: "Walk",
     direction: "Up",
     movement: "patrol",
+    posture: "stand",
   }),
-  [WATCH_LANE_WINDOW_RUN_BOUNCE]: Object.freeze({
-    clip: "Run",
+  [WATCH_LANE_GET_UP]: Object.freeze({
+    clip: "GetUp",
     direction: "Up",
-    movement: "run_bounce",
+    movement: "hold",
+    posture: "stand",
+  }),
+  [WATCH_LANE_SIT_DOWN]: Object.freeze({
+    clip: "SitDown",
+    direction: "Up",
+    movement: "hold",
+    posture: "sit",
   }),
 });
 
 const LANE_ORDER = Object.freeze([
-  WATCH_LANE_WINDOW_PERCH,
-  WATCH_LANE_WINDOW_EDGE_PATROL,
-  WATCH_LANE_WINDOW_RUN_BOUNCE,
+  WATCH_LANE_SIT_PERCH,
+  WATCH_LANE_STAND_PERCH,
+  WATCH_LANE_WALK_NUDGES,
+  WATCH_LANE_GET_UP,
+  WATCH_LANE_SIT_DOWN,
 ]);
 
 // Bored sub-mode visuals (slice 3): the five beats map to dedicated
@@ -198,22 +247,6 @@ function buildWatchBehaviorPolicyState() {
   };
 }
 
-function clampWatchBehaviorOptions(options = {}) {
-  const normalized = options && typeof options === "object" ? options : {};
-  return {
-    patrolMaxDeltaPx: Math.max(24, Math.round(toSafeNumber(normalized.patrolMaxDeltaPx, DEFAULT_PATROL_MAX_DELTA_PX))),
-    runBounceMaxDeltaPx: Math.max(48, Math.round(toSafeNumber(normalized.runBounceMaxDeltaPx, DEFAULT_RUN_BOUNCE_MAX_DELTA_PX))),
-    patrolMinAnchorWidthPx: Math.max(
-      120,
-      Math.round(toSafeNumber(normalized.patrolMinAnchorWidthPx, DEFAULT_PATROL_MIN_ANCHOR_WIDTH_PX))
-    ),
-    runBounceMinAnchorWidthPx: Math.max(
-      200,
-      Math.round(toSafeNumber(normalized.runBounceMinAnchorWidthPx, DEFAULT_RUN_BOUNCE_MIN_ANCHOR_WIDTH_PX))
-    ),
-  };
-}
-
 // Deterministic watch target: active only while media is playing AND a
 // foreground window candidate exists. Suppressed cases carry an explicit
 // reason so observability can distinguish pause / no-focus / sensor-degraded.
@@ -263,13 +296,11 @@ function resolveWatchTarget({
   };
 }
 
-function isLaneEligible(laneId, { anchorWidthPx = 0 } = {}) {
-  const options = clampWatchBehaviorOptions({});
-  const width = Math.max(0, Math.round(toSafeNumber(anchorWidthPx)));
-  if (laneId === WATCH_LANE_WINDOW_PERCH) return true;
-  if (laneId === WATCH_LANE_WINDOW_EDGE_PATROL) return width >= options.patrolMinAnchorWidthPx;
-  if (laneId === WATCH_LANE_WINDOW_RUN_BOUNCE) return width >= options.runBounceMinAnchorWidthPx;
-  return false;
+// Slice-4 state machine, per posture. No per-anchor geometry gates: the
+// calm watch session stays in place (walk nudges are the only motion, and
+// they use the same bounded patrol geometry as before).
+function isLaneEligible(laneId) {
+  return LANE_ORDER.includes(laneId);
 }
 
 // Deterministic loop-count draw: integer counts in [min, max] with a flat
@@ -282,60 +313,69 @@ function selectLoops(loopsMin, loopsMax, unit) {
   return min + offset;
 }
 
-// Deterministic next-lane selection:
-//   - eligible lanes cycle forward; the previous lane is only skipped when
-//     at least two lanes are eligible (a narrow anchor may legitimately
-//     hold the same perch lane with an explicit fallback reason)
-//   - lanes that are too narrow for the anchor geometry are skipped
-//   - when nothing else is eligible, perch holds with an explicit reason
-//   - dwell = integer loop counts of the lane's clip (cadence engine)
+// The sitting watch settles by default; curiosity makes standing rise with
+// session age (operator idea: "always a chance to stand up; starts really
+// low and climbs"). Deterministic for a given (posture, age, randomUnit).
+function standChanceForAge(sessionAgeMs = 0) {
+  const age = Math.max(0, toSafeNumber(sessionAgeMs));
+  const ramp = Math.min(1, age / WATCH_STAND_RAMP_MS);
+  return WATCH_STAND_BASE_WEIGHT + (WATCH_STAND_RAMP_WEIGHT - WATCH_STAND_BASE_WEIGHT) * ramp;
+}
+
+// Deterministic posture lane selection (slice 4). The pet alternates
+// SIT-perch <-> [GetUp -> STAND-perch (-> walk nudge)] <-> SitDown:
+//   - posture is the authority (sit/stand), NOT the previous lane id —
+//     transitions are derived from posture changes so poses never snap
+//   - while sitting: a curiosity draw (standChanceForAge x unit) decides
+//     whether to GetUp this beat
+//   - while standing: a walk-nudge draw, else stay standing; long standing
+//     drifts the pet back down to the sit
+//   - dwell = integer loop counts of the lane's clip (cadence engine);
+//     transitions run exactly one loop
 function pickNextWatchLane(lastLaneId, {
-  anchorWidthPx = 0,
+  posture = "sit",
+  sessionAgeMs = 0,
+  consecutiveStandBeats = 0,
   randomUnit = 0.5,
   randomUnitDuration = null,
 } = {}) {
-  const options = clampWatchBehaviorOptions({});
   const unit = normalizeUnit(randomUnit);
   const durationUnit =
     randomUnitDuration === null || randomUnitDuration === undefined
-      ? (unit + 0.37) % 1 // decorrelate from the lane-choice unit, deterministically
+      ? (unit + 0.37) % 1
       : normalizeUnit(randomUnitDuration);
+  const safePosture = posture === "stand" ? "stand" : "sit";
 
-  const eligible = LANE_ORDER.filter((laneId) => isLaneEligible(laneId, { anchorWidthPx }));
-  if (eligible.length === 0) {
-    // Defensive: perch is always eligible.
-    const cadence = WATCH_LANE_CADENCE[WATCH_LANE_WINDOW_PERCH];
-    const clip = LANE_VISUAL_BINDINGS[WATCH_LANE_WINDOW_PERCH].clip;
-    const loops = selectLoops(cadence.loopsMin, cadence.loopsMax, durationUnit);
-    return {
-      laneId: WATCH_LANE_WINDOW_PERCH,
-      laneIndex: LANE_ORDER.indexOf(WATCH_LANE_WINDOW_PERCH),
-      durationMs: loops * loopDurationMs(clip),
-      loops,
-      fallbackReason: WATCH_DECISION_REASONS.watchLaneFallbackPerch,
-    };
+  let laneId;
+  if (safePosture === "sit") {
+    laneId = unit < standChanceForAge(sessionAgeMs) ? WATCH_LANE_GET_UP : WATCH_LANE_SIT_PERCH;
+  } else {
+    // `consecutiveStandBeats` counts the standing beats already played:
+    // 1 = the beat right after GetUp (must persist, no snap-sit-down);
+    // 2+ = standing long enough that sitting back down is allowed again.
+    const standAgain =
+      consecutiveStandBeats <= 1 || unit < 0.45;
+    const walkRoll = (durationUnit + 0.29) % 1;
+    if (standAgain && walkRoll < WATCH_WALK_WEIGHT) {
+      laneId = WATCH_LANE_WALK_NUDGES;
+    } else if (standAgain) {
+      laneId = WATCH_LANE_STAND_PERCH;
+    } else {
+      laneId = WATCH_LANE_SIT_DOWN;
+    }
   }
 
-  const lastIndexInEligible = eligible.indexOf(lastLaneId);
-  const startIndex =
-    lastIndexInEligible < 0 || eligible.length === 1 ? 0 : (lastIndexInEligible + 1) % eligible.length;
-  const selectedLaneId = eligible[(startIndex + Math.floor(unit * eligible.length)) % eligible.length];
-
-  let fallbackReason = WATCH_DECISION_REASONS.none;
-  if (eligible.length === 1 && selectedLaneId === WATCH_LANE_WINDOW_PERCH) {
-    // Perch was forced because no movement lane fit the anchor geometry.
-    fallbackReason = WATCH_DECISION_REASONS.watchLaneFallbackPerch;
-  }
-
-  const cadence = WATCH_LANE_CADENCE[selectedLaneId];
-  const clip = LANE_VISUAL_BINDINGS[selectedLaneId].clip;
+  const cadence = WATCH_LANE_CADENCE[laneId];
+  const clip = LANE_VISUAL_BINDINGS[laneId].clip;
   const loops = selectLoops(cadence.loopsMin, cadence.loopsMax, durationUnit);
   return {
-    laneId: selectedLaneId,
-    laneIndex: LANE_ORDER.indexOf(selectedLaneId),
+    laneId,
+    laneIndex: LANE_ORDER.indexOf(laneId),
     durationMs: loops * loopDurationMs(clip),
     loops,
-    fallbackReason,
+    postureAfter: LANE_VISUAL_BINDINGS[laneId].posture,
+    standChance: standChanceForAge(sessionAgeMs),
+    fallbackReason: WATCH_DECISION_REASONS.none,
   };
 }
 
@@ -360,37 +400,10 @@ function resolveWatchPatrolMove({
   };
 }
 
-// Bounded run+bounce dash: a short run from the pet toward the window
-// center side (bounded), capped so the leg stays near the anchor.
-function resolveWatchRunBounceMove({
-  petX,
-  windowCenterX = null,
-  maxDeltaPx = DEFAULT_RUN_BOUNCE_MAX_DELTA_PX,
-  randomUnit = 0.5,
-} = {}) {
-  const fromX = Math.round(toSafeNumber(petX));
-  const stepBase = Math.max(48, Math.round(toSafeNumber(maxDeltaPx, DEFAULT_RUN_BOUNCE_MAX_DELTA_PX)));
-  const unit = normalizeUnit(randomUnit);
-  const step = Math.round(stepBase * (0.6 + 0.4 * unit));
-  let directionSign;
-  if (windowCenterX !== null && Number.isFinite(Number(windowCenterX))) {
-    directionSign = Number(windowCenterX) >= fromX ? 1 : -1;
-  } else {
-    directionSign = unit < 0.5 ? -1 : 1;
-  }
-  const targetX = fromX + directionSign * step;
-  return {
-    fromX,
-    targetX,
-    direction: targetX < fromX - 1 ? "Left" : targetX > fromX + 1 ? "Right" : "Down",
-    distance: Math.abs(targetX - fromX),
-  };
-}
-
 function resolveWatchLaneVisual({ laneId, direction = "Up" } = {}) {
   const binding = Object.prototype.hasOwnProperty.call(LANE_VISUAL_BINDINGS, laneId)
     ? LANE_VISUAL_BINDINGS[laneId]
-    : LANE_VISUAL_BINDINGS[WATCH_LANE_WINDOW_PERCH];
+    : LANE_VISUAL_BINDINGS[WATCH_LANE_SIT_PERCH];
   const safeDirection =
     typeof direction === "string" && direction.trim().length > 0
       ? direction.trim()
@@ -399,7 +412,8 @@ function resolveWatchLaneVisual({ laneId, direction = "Up" } = {}) {
     clip: binding.clip,
     direction: safeDirection,
     movement: binding.movement,
-    laneId: LANE_ORDER.includes(laneId) ? laneId : WATCH_LANE_WINDOW_PERCH,
+    posture: binding.posture || "sit",
+    laneId: LANE_ORDER.includes(laneId) ? laneId : WATCH_LANE_SIT_PERCH,
   };
 }
 
@@ -436,9 +450,20 @@ function buildWatchBehaviorSnapshot({
 }
 
 function laneReasonFor(laneId) {
-  if (laneId === WATCH_LANE_WINDOW_EDGE_PATROL) return WATCH_DECISION_REASONS.watchBehaviorEdgePatrol;
-  if (laneId === WATCH_LANE_WINDOW_RUN_BOUNCE) return WATCH_DECISION_REASONS.watchBehaviorRunBounce;
-  return WATCH_DECISION_REASONS.watchBehaviorPerch;
+  switch (laneId) {
+    case WATCH_LANE_SIT_PERCH:
+      return WATCH_DECISION_REASONS.watchBehaviorSitPerch;
+    case WATCH_LANE_STAND_PERCH:
+      return WATCH_DECISION_REASONS.watchBehaviorStandPerch;
+    case WATCH_LANE_WALK_NUDGES:
+      return WATCH_DECISION_REASONS.watchBehaviorWalkNudges;
+    case WATCH_LANE_GET_UP:
+      return WATCH_DECISION_REASONS.watchBehaviorGetUpTransition;
+    case WATCH_LANE_SIT_DOWN:
+      return WATCH_DECISION_REASONS.watchBehaviorSitDownTransition;
+    default:
+      return WATCH_DECISION_REASONS.watchBehaviorSitPerch;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -515,28 +540,31 @@ function resolveBoredLaneVisual({ laneId, direction = "Up", rewatchBeat = 0 } = 
 }
 
 module.exports = {
-  WATCH_LANE_WINDOW_PERCH,
-  WATCH_LANE_WINDOW_EDGE_PATROL,
-  WATCH_LANE_WINDOW_RUN_BOUNCE,
+  WATCH_LANE_SIT_PERCH,
+  WATCH_LANE_STAND_PERCH,
+  WATCH_LANE_WALK_NUDGES,
+  WATCH_LANE_GET_UP,
+  WATCH_LANE_SIT_DOWN,
   LANE_ORDER,
   LANE_VISUAL_BINDINGS,
   WATCH_DECISION_REASONS,
   DEFAULT_PATROL_MAX_DELTA_PX,
-  DEFAULT_RUN_BOUNCE_MAX_DELTA_PX,
   DEFAULT_PATROL_MIN_ANCHOR_WIDTH_PX,
-  DEFAULT_RUN_BOUNCE_MIN_ANCHOR_WIDTH_PX,
   CLIP_LOOP_PROFILE,
   WATCH_LANE_CADENCE,
   BORED_LANE_CADENCE,
   loopDurationMs,
   selectLoops,
   buildWatchBehaviorPolicyState,
-  clampWatchBehaviorOptions,
   resolveWatchTarget,
   isLaneEligible,
   pickNextWatchLane,
   resolveWatchPatrolMove,
-  resolveWatchRunBounceMove,
+  standChanceForAge,
+  WATCH_STAND_BASE_WEIGHT,
+  WATCH_STAND_RAMP_WEIGHT,
+  WATCH_STAND_RAMP_MS,
+  WATCH_WALK_WEIGHT,
   resolveWatchLaneVisual,
   laneRemainingMs,
   buildWatchBehaviorSnapshot,

@@ -312,6 +312,19 @@ const REQUIRED_SPRITE_STATES = Object.freeze([
   "RunningJump",
   "Roll",
   "Grabbed",
+  // 14b slice 3+4: dev placeholder states (hue-tinted copies of core clips).
+  // Lanes reference these by name; if a character manifest is missing them
+  // the state runtime's availability guard strips the override to IdleReady
+  // and the pet silently plays neutral idle (the 2026-08-25 field-test
+  // "same animation the whole time" root cause for stale sessions).
+  "Pace",
+  "Sleep",
+  "Fidget",
+  "Sit",
+  "Stand",
+  "SitAlt",
+  "GetUp",
+  "SitDown",
 ]);
 
 const FLING_PRESETS = Object.freeze({
@@ -594,6 +607,12 @@ const watchBehaviorRuntime = {
   laneDurationMs: 0,
   movingUntilMs: 0,
   lastLaneId: null,
+  // 14b slice 4: posture state machine memory. `posture` is the authority
+  // for the next lane draw (sit -> maybe GetUp; stand -> hold/walk/SitDown);
+  // `standBeats` counts consecutive standing beats (persists stands for at
+  // least one perch beat before it may sit back down).
+  posture: "sit",
+  standBeats: 0,
   reason: WATCH_BEHAVIOR_POLICY.WATCH_DECISION_REASONS.watchBehaviorIdle,
 };
 
@@ -2051,7 +2070,21 @@ function maybeRotateDiagnosticsLog() {
 }
 
 function writeDiagnosticsLogLine(line) {
-  if (!DIAGNOSTICS_ENABLED || !diagnosticsLogStream) return;
+  // 14b slice 4: state/behavior event logs write to pet-debug.log ALWAYS
+  // (field-test evidence must survive DIAGNOSTICS_ENABLED=false). Verbose
+  // drag/geometry lines are still gated at their call sites by
+  // DIAGNOSTICS_ENABLED via logDiagnostics.
+  if (!diagnosticsLogStream) {
+    try {
+      diagnosticsLogStream = fs.createWriteStream(getLogFilePath(), { flags: "a" });
+      diagnosticsLogStream.on("error", (error) => {
+        diagnosticsLogStream = null;
+        console.error("[pet-debug] diagnostics log stream error", error);
+      });
+    } catch (error) {
+      return;
+    }
+  }
 
   diagnosticsLogStream.write(`${line}\n`);
   logLineCount += 1;
@@ -5641,17 +5674,13 @@ function resetWatchBehaviorRuntime(reason) {
   watchBehaviorRuntime.laneDurationMs = 0;
   watchBehaviorRuntime.movingUntilMs = 0;
   watchBehaviorRuntime.lastLaneId = null;
+  watchBehaviorRuntime.posture = "sit";
+  watchBehaviorRuntime.standBeats = 0;
   watchBehaviorRuntime.reason = reason || WATCH_BEHAVIOR_POLICY.WATCH_DECISION_REASONS.watchBehaviorIdle;
 }
 
 function watchBehaviorReasonForLane(laneId) {
-  if (laneId === WATCH_BEHAVIOR_POLICY.WATCH_LANE_WINDOW_EDGE_PATROL) {
-    return WATCH_BEHAVIOR_POLICY.WATCH_DECISION_REASONS.watchBehaviorEdgePatrol;
-  }
-  if (laneId === WATCH_BEHAVIOR_POLICY.WATCH_LANE_WINDOW_RUN_BOUNCE) {
-    return WATCH_BEHAVIOR_POLICY.WATCH_DECISION_REASONS.watchBehaviorRunBounce;
-  }
-  return WATCH_BEHAVIOR_POLICY.WATCH_DECISION_REASONS.watchBehaviorPerch;
+  return WATCH_BEHAVIOR_POLICY.laneReasonFor(laneId);
 }
 
 function resolveCurrentWatchTarget(foregroundContext = null) {
@@ -5670,63 +5699,39 @@ function resolveCurrentWatchTarget(foregroundContext = null) {
 }
 
 // Resolve a bounded horizontal lane target relative to the active anchor's
-// screen-space point. Keeps the pet near the bottom-edge anchor.
+// screen-space point. Slice 4: only the walk-nudge lane moves the pet; the
+// pet stays tight around the bottom-edge anchor (calm watch session).
 function resolveWatchLaneMove(laneId, { target, nowMs = Date.now() } = {}) {
   const inspectAnchor = roamState.inspectAnchor;
   const anchorPoint = inspectAnchor?.point;
   if (!anchorPoint || !Number.isFinite(Number(anchorPoint.x)) || !Number.isFinite(Number(anchorPoint.y))) {
     return null;
   }
+  if (laneId !== WATCH_BEHAVIOR_POLICY.WATCH_LANE_WALK_NUDGES) return null;
   const petBounds = getRoamPetBounds(nowMs);
   const anchorX = Number(anchorPoint.x);
   const anchorY = Number(anchorPoint.y);
-  // Window x/y that puts the pet visual center at the anchor point.
+  // Window x/y that puts the pet visual center at the anchor point. Lane
+  // moves start from wherever the pet currently stands and target a
+  // bounded offset from it.
   const baseWinX = anchorX - (Number(petBounds.x) || 0) - (Number(petBounds.width) || 0) * 0.5;
   const baseWinY = anchorY - (Number(petBounds.y) || 0) - (Number(petBounds.height) || 0) * 0.5;
   const [winX, _winY] = win && !win.isDestroyed() ? win.getPosition() : [baseWinX, baseWinY];
   const currentPetScreenX = winX + (Number(petBounds.x) || 0) + (Number(petBounds.width) || 0) * 0.5;
-
-  let move = null;
-  if (laneId === WATCH_BEHAVIOR_POLICY.WATCH_LANE_WINDOW_EDGE_PATROL) {
-    const patrol = WATCH_BEHAVIOR_POLICY.resolveWatchPatrolMove({
-      petX: currentPetScreenX,
-      randomUnit: Math.random(),
-    });
-    move = {
-      fromX: patrol.fromX,
-      targetX: patrol.targetX,
-      direction: patrol.direction,
-      speedPxPerSec: ROAM_WALK_SPEED_PX_PER_SEC,
-      clip: "Walk",
-    };
-  } else if (laneId === WATCH_BEHAVIOR_POLICY.WATCH_LANE_WINDOW_RUN_BOUNCE) {
-    const windowCenterX = target.bounds
-      ? Number(target.bounds.x) + Number(target.bounds.width) * 0.5
-      : anchorX;
-    const bounce = WATCH_BEHAVIOR_POLICY.resolveWatchRunBounceMove({
-      petX: currentPetScreenX,
-      windowCenterX,
-      randomUnit: Math.random(),
-    });
-    move = {
-      fromX: bounce.fromX,
-      targetX: bounce.targetX,
-      direction: bounce.direction,
-      speedPxPerSec: ROAM_RUN_SPEED_PX_PER_SEC,
-      clip: "Run",
-    };
-  }
-  if (!move) return null;
-  const distancePx = Math.abs(move.targetX - move.fromX);
+  const patrol = WATCH_BEHAVIOR_POLICY.resolveWatchPatrolMove({
+    petX: currentPetScreenX,
+    randomUnit: Math.random(),
+  });
+  const distancePx = Math.abs(patrol.targetX - patrol.fromX);
   return {
-    targetWinX: baseWinX + (move.targetX - anchorX),
+    targetWinX: baseWinX + (patrol.targetX - anchorX),
     targetWinY: baseWinY,
-    fromWinX: baseWinX + (move.fromX - anchorX),
+    fromWinX: baseWinX + (patrol.fromX - anchorX),
     fromWinY: baseWinY,
     distancePx,
-    direction: move.direction,
-    speedPxPerSec: move.speedPxPerSec,
-    clip: move.clip,
+    direction: patrol.direction,
+    speedPxPerSec: ROAM_WALK_SPEED_PX_PER_SEC,
+    clip: "Walk",
     laneId,
   };
 }
@@ -5777,13 +5782,31 @@ function startWatchLane(nowMs = Date.now()) {
     return false;
   }
   const selection = WATCH_BEHAVIOR_POLICY.pickNextWatchLane(watchBehaviorRuntime.lastLaneId, {
-    anchorWidthPx: target.bounds?.width || 0,
+    posture: watchBehaviorRuntime.posture,
+    sessionAgeMs:
+      watchSessionRuntime.startedAtMs > 0
+        ? Math.max(0, nowMs - watchSessionRuntime.startedAtMs)
+        : 0,
+    consecutiveStandBeats: watchBehaviorRuntime.standBeats,
     randomUnit: Math.random(),
   });
+  // Posture bookkeeping: the selected lane's end posture becomes the
+  // authority for the next draw. `standBeats` counts CONSECUTIVE standing
+  // beats so the first stand after a sit is guaranteed at least one full
+  // perch/walk beat before sitting back down is allowed.
+  const prevPosture = watchBehaviorRuntime.posture;
+  if (selection.postureAfter === "stand") {
+    watchBehaviorRuntime.posture = "stand";
+    watchBehaviorRuntime.standBeats =
+      prevPosture === "stand" ? watchBehaviorRuntime.standBeats + 1 : 1;
+  } else {
+    watchBehaviorRuntime.posture = "sit";
+    watchBehaviorRuntime.standBeats = 0;
+  }
   const move =
-    selection.laneId === WATCH_BEHAVIOR_POLICY.WATCH_LANE_WINDOW_PERCH
-      ? null
-      : resolveWatchLaneMove(selection.laneId, { target, nowMs });
+    selection.laneId === WATCH_BEHAVIOR_POLICY.WATCH_LANE_WALK_NUDGES
+      ? resolveWatchLaneMove(selection.laneId, { target, nowMs })
+      : null;
 
   watchBehaviorRuntime.active = true;
   watchBehaviorRuntime.windowKey = target.windowKey;
@@ -5845,9 +5868,10 @@ function stepWatchLaneMovement(nowMs) {
     roamState.y = move.targetWinY;
     roamState.clip = "Walk";
     roamState.direction = "Up";
-    // Post-move settling: hold the perched pose (IdleReady, Up) so the lane
-    // visibly bounces back to the anchor before the next lane cycle.
-    updateWatchLaneVisual(WATCH_BEHAVIOR_POLICY.WATCH_LANE_WINDOW_PERCH, "Up");
+    // Post-move settling (slice 4): the pet came back from a walk nudge, so
+    // hold the STANDING perch (not a sit) until the posture state machine
+    // decides the next beat.
+    updateWatchLaneVisual(WATCH_BEHAVIOR_POLICY.WATCH_LANE_STAND_PERCH, "Up");
     emitMotionState({
       velocityOverride: { vx: 0, vy: 0 },
       collided: { x: false, y: false },
@@ -5970,6 +5994,10 @@ function recordWatchSessionEvent(event, nowMs = Date.now(), detail = "") {
   if (watchSessionEvents.length > WATCH_SESSION_EVENT_RING_SIZE) {
     watchSessionEvents = watchSessionEvents.slice(-WATCH_SESSION_EVENT_RING_SIZE);
   }
+  // 14b slice 4: always-on file evidence for watch-session beats (bored
+  // lane starts, session start/end, engaged enter) — reviewable even with
+  // diagnostics off.
+  writeDiagnosticsLogLine(`${new Date(ts).toISOString()} [pet-watch] ${String(event || "watch_session_event")} ${String(detail || "")}`.trim());
 }
 
 function listWatchSessionEvents(nowMs = Date.now()) {
@@ -8328,6 +8356,24 @@ function logStateRuntimeEvent(kind, payload) {
   const stateLabel = safePayload.currentState || safePayload.stateId || "unknown";
   const phaseLabel = safePayload.phase ? ` phase=${safePayload.phase}` : "";
   console.log(`[pet-state] ${kind} state=${stateLabel}${phaseLabel}`);
+  // 14b slice 4: always-on timestamped state event log (field-test
+  // evidence). Previously only the console line existed and the file log
+  // was gated behind DIAGNOSTICS_ENABLED, so a real Bored session could
+  // never be forensically reviewed from the file.
+  const ts = new Date().toISOString();
+  // The stateChanged payload carries visualClip + visualFallbackUsed at the
+  // top level (see state-runtime _emitSnapshot); read those, not a nested
+  // visual object (that shape only exists on the full snapshot).
+  const clip = safePayload.visual?.clip || safePayload.visualClip || "";
+  const requestedClip = safePayload.visual?.requestedClip || "";
+  const fallbackFlag = safePayload.visual?.fallbackUsed ?? safePayload.visualFallbackUsed ?? false;
+  const fallbackNote = fallbackFlag
+    ? ` visualFallback=${(safePayload.visual?.fallbackReasons || safePayload.fallbackReasons || [requestedClip ? `clip:${requestedClip}` : "unknown"]).join("|")}`
+    : "";
+  writeDiagnosticsLogLine(`${ts} [pet-state] ${kind} state=${stateLabel}${phaseLabel}${clip ? ` clip=${clip}` : ""}${requestedClip && requestedClip !== clip ? ` requestedClip=${requestedClip}` : ""}${fallbackNote} reason=${safePayload.reason || "unknown"} source=${safePayload.source || "unknown"}`);
+  if (fallbackFlag) {
+    console.warn(`[pet-state] visual fallback in use: state=${stateLabel} requested=${requestedClip || "unknown"}`);
+  }
   if (!DIAGNOSTICS_ENABLED) return;
   emitDiagnostics({
     kind: "stateRuntime",

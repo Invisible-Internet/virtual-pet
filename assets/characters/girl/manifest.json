@@ -186,6 +186,48 @@
         "width": 108,
         "height": 194
       }
+    },
+    "SitAlt": {
+      "sheetPattern": "Girl_{state}.png",
+      "columns": 9,
+      "frameCount": 9,
+      "fps": 8,
+      "loop": true,
+      "placeholderOf": "IdleReady",
+      "hitboxPx": {
+        "x": 74,
+        "y": 34,
+        "width": 108,
+        "height": 194
+      }
+    },
+    "GetUp": {
+      "sheetPattern": "Girl_{state}.png",
+      "columns": 9,
+      "frameCount": 9,
+      "fps": 10,
+      "loop": true,
+      "placeholderOf": "Run",
+      "hitboxPx": {
+        "x": 68,
+        "y": 30,
+        "width": 120,
+        "height": 198
+      }
+    },
+    "SitDown": {
+      "sheetPattern": "Girl_{state}.png",
+      "columns": 9,
+      "frameCount": 9,
+      "fps": 10,
+      "loop": true,
+      "placeholderOf": "Run",
+      "hitboxPx": {
+        "x": 68,
+        "y": 30,
+        "width": 120,
+        "height": 198
+      }
     }
   }
 }

@@ -1,13 +1,12 @@
-# AGENTS.md Snapshot Staged Block (third slice, 2026-08-25)
+# AGENTS.md Snapshot Staged Block (fifth slice set, 2026-08-25)
 
-Staged for the AGENTS.md `### Current Workflow Snapshot` section. The previous
-attempt was blocked by a protected-file approval-prompt timeout (silence is not
-consent — apply only after an approved consent card).
+Staged for the AGENTS.md `### Current Workflow Snapshot` section (replaces the
+block starting at that heading through the end of the
+"`14b` first implementation slice shipped" item). The 2026-08-25 writes to
+AGENTS.md were blocked three times by protected-file approval-prompt timeouts;
+do NOT retry until the user approves a consent card. Apply as-is.
 
-Replace the section from `### Current Workflow Snapshot` down through the
-`- Current Session Shipped Outcome:` block with:
-
-```
+---
 ### Current Workflow Snapshot
 - Current Deliverable: `14b-event-driven-watch-behavior`
 - Workflow State: `implementing`
@@ -16,28 +15,24 @@ Replace the section from `### Current Workflow Snapshot` down through the
 - Next Detailed Target: `14c-touch-and-gaze-reactions` (roadmap sequence; rough only)
 - Next Queued Target: `none`
 - Current Gate State:
-  - `Spec Gate`: `passed` (`2026-08-24`; operator reviewed drafted deliverable as-is; field-test iteration spec deltas locked 2026-08-24 + 2026-08-25)
-  - `Build Gate`: `passed` (`2026-08-25`; three slices implemented, checks green: syntax/contracts/acceptance -> `29/29`)
-  - `Acceptance Gate`: `pending` (third operator field-test pass required after Bored churn fix + sheet restructure)
+  - `Spec Gate`: `passed` (`2026-08-24`; operator reviewed draft as-is; field-review spec deltas #2/3/4 locked on top)
+  - `Build Gate`: `passed` (`2026-08-25`; four slices implemented; checks green: syntax/contracts/acceptance -> `29/29`)
+  - `Acceptance Gate`: `pending` (fifth operator field-test pass; evidence must include a `pet-debug.log` Bored beat trail)
 - Current Session Shipped Outcome:
-  - `visible app/runtime change delivered` (`14b` third slice: Bored churn fix, loop-cadence lanes, row-stacked sprites + 5 hue-tinted placeholder states; operator field-test pass pending)
-- Closed `14b` third-slice implementation outcome:
-  - Bored churn fix: lane-owned state activations now pass `holdUntilReactivated` (new state-runtime flag; state timer parks, lane/session logic owns exit) — root cause was beat-dwell `durationMs` self-expiring Bored to default `Idle` every ~3s while the lane machine re-activated it; frozen per-beat Bored visual (`watchSessionRuntime.laneVisual`) stops mid-beat clip swaps; regression test `testBoredLaneHoldUntilReactivated` in `scripts/check-state-runtime.js`
-  - Lane cadence: dwell = integer loop counts per lane (deterministic draw) x clip loop duration (`CLIP_LOOP_PROFILE` synced with manifest) for WatchMode (perch 1-3 / patrol 2-5 / run-bounce 3-8) and Bored (fidget 2-4 / glance 2-5 / rewatch 1-3 / pace 2-5 / sleep 4-10)
-  - Sprite sheet restructure (manifest v2 `sheetLayout: "row_per_direction"`): all 7 core states now ONE file each (`Girl_{State}.png`) with 8 direction rows (standard S-first clockwise sprite-sheet order); loader math in `renderer-sprite-runtime.js`; `check-assets.js` layout-aware (PNG IHDR dimension validation) and requires the 5 placeholder states; builder `scripts/build-stacked-sheets.py` (PIL+numpy, `--keep-old` dry compare)
-  - Five hue-tinted placeholder states (HSV hue-rotate + saturation lift; drop-in until bespoke art lands): `Pace` <- Walk (+160), `Sleep` <- Roll (+250, keeps `sleepZ`), `Fidget` <- Walk (+35), `Sit` <- IdleReady (+100), `Stand` <- IdleReady (+190)
-  - Wiring: Bored beats map to dedicated clips; rewatch alternates Sit/Stand on beat parity; ~15% ambient walk legs use `Pace`; renderer per-frame Bored desaturation retired (tints baked)
-  - 16-direction system explicitly deferred (operator decision) to a future gated deliverable; current row order is the extension base
-- Closed `14b` second-slice implementation outcome:
-  - sticky watch session (indefinite hold while playback + focus hold; Bored gate before roam exit)
-  - `Bored` state: catalog entry (priority 22), `behavior.boredomIntervalMs` setting (default 150000, 30s-1h, env `PET_BOREDNESS_INTERVAL_MS`), micro-BT lanes (`bored_fidget` / `bored_glance` / `bored_rewatch` / `bored_pace` / `bored_sleep`)
-  - own-surface focus neutrality (`isFocusedWindowMatchingInspectAnchor` own-process exemption: Status/Inventory/prop/zone windows no longer read as focus loss)
-  - cross-monitor seam walk (`beginRoamLeg` union clamp across both displays; `getDisplayIdForPoint`)
-  - always-on-top: `setAlwaysOnTop(true, 'screen-saver')` on all pet windows + 5s re-assert watchdog
-  - Status shell: 2.5s silent auto-refresh while visible; humanized `Avoided Displays` copy (`resolveDisplayLabelById`); bounded watch-session event ring in `Behavior Runtime` detail
-- Closed `14b` first-slice implementation outcome:
-  - `watch-behavior-policy.js`: `resolveWatchTarget` (playback + foreground candidate -> target or explicit suppression reason), lane cycling (`window_perch_watch` / `window_edge_patrol` / `window_run_bounce`), bounded patrol/run-bounce moves, per-lane visual bindings (clip + direction only)
-  - `main.js`: watch lane wiring on the inspect dwell (advance/step/cancel), lane-driven visual overrides on WatchMode activations, session diagnostics
-  - `shell-observability.js` + `inventory-shell-renderer.js`: `Watch Behavior` detail rows (active/lane/reason/window/lane remaining)
-  - coverage: `scripts/check-watch-behavior-policy.js`, acceptance row `D14b-event-driven-watch-behavior`
-```
+  - `visible app/runtime change delivered` (`14b` fourth slice: calm sit-dominant WatchMode posture machine + Bored clip-availability fix + always-on `pet-debug.log` forensics)
+- Closed `14b` implementation outcome:
+  - spec lock remains active in `docs/plan/14b-event-driven-watch-behavior.md` (four field-review deltas locked 2026-08-24/25: sticky watch + Bored; churn fix + row-stacked sheets + 5 hue-tinted placeholders; calm sit-dominant WatchMode + log trust + Bored clip-availability fix)
+  - first + second implementation slices: media watchdog (`MEDIA_WATCHMODE_DWELL_MS`, focused-window hold), sticky watch session (`watchSessionRuntime`), `Bored` state (catalog priority 22) + Bored beat machine, `screen-saver`-level always-on-top watchdog, cross-monitor seam walk, seam/focus fixes, `holdUntilReactivated` state-runtime hold (Bored churn fix + `testBoredLaneHoldUntilReactivated` regression)
+  - third implementation slice (2026-08-25): row-stacked sheets (`manifest.json` v2 `sheetLayout: "row_per_direction"`, one PNG per state, 8 rows S-first CW; `renderer-sprite-runtime.js` row math; `scripts/check-assets.js` IHDR dimension validation; `scripts/build-stacked-sheets.py` PIL builder), five hue-tinted dev placeholder states (`Pace`/`Sleep`/`Fidget`/`Sit`/`Stand`), loop-count cadence for watch + Bored lanes, rewatch Sit/Stand beat parity, ~15% `Pace` roam legs, renderer per-frame desaturation retired
+  - fourth implementation slice (2026-08-25):
+    - Bored "same animation the whole time" CONFIRMED root cause: state-runtime clip-availability gate silently stripped placeholder clips to `IdleReady` when built from a stale 7-state allowlist; fix = `REQUIRED_SPRITE_STATES`/`getAvailableSpriteStateIds` now carry all 8 placeholder states, fallback is visible (`clip=` / `requestedClip=` / `visualFallback=` in log + console warning), regression `testBoredClipAvailabilityGate`
+    - WatchMode calm redesign: posture state machine (`window_sit_perch` dominant, `window_stand_perch`, `window_walk_nudges` ~18%, `window_get_up_transition` / `window_sit_down_transition` one-loop transition beats), age-rising stand chance `12% -> 50%` over 8 min (`standChanceForAge`), posture is the authority, first standing beat never sits back down
+    - new dev placeholders `SitAlt` (hue +280) + `GetUp`/`SitDown` (coral, 9-frame palindromic loops from Run frames); manifest now 15 states
+    - watch boredom interval default `300000ms` (`config` + `settings-runtime`)
+    - `pet-debug.log` is ALWAYS-ON (no longer gated by `DIAGNOSTICS_ENABLED`): `[pet-state] stateChanged state=... clip=... reason=... source=...` on every activation incl. same-state re-activation with new clip + `[pet-watch] <event> <detail>` session-beat lines, ISO-UTC timestamps, 250-line rotation
+- `14b` first implementation slice shipped:
+  - new pure policy module `watch-behavior-policy.js`:
+---
+
+(End of staged block; the remainder of the original `first implementation slice`
+bullets stays unchanged.)
