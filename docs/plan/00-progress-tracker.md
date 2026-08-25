@@ -77,7 +77,7 @@ Planning state:
 2. Copy [`templates/deliverable-template.md`](./templates/deliverable-template.md) to a new `docs/plan/<family><slice>-...md` file.
 3. Set the new deliverable status to `specifying`.
 4. Fill in the showcase promise, operator demo script, failure/recovery script, quick operator test card, acceptance evidence checklist, public interfaces/touchpoints, and acceptance bar.
-5. Update this tracker and `AGENTS.md` to point to the new deliverable.
+5. Update this tracker and `STATUS.md` (repo root) to point to the new deliverable. (Since `2026-08-25`, per Mic, status updates go to `STATUS.md`, not the project guidance document.)
 6. Pass `Spec Gate` before implementation begins.
 
 ## Next 3 Actions

@@ -180,13 +180,16 @@ Close a slice only when:
 2. `Build Gate=passed`
 3. `Acceptance Gate=passed`
 4. status is set to `accepted`
-5. the deliverable doc, tracker, and `AGENTS.md` all match
+5. the deliverable doc, tracker, and `STATUS.md` all match
+   (Since `2026-08-25`, per operator directive, status updates go to
+   repo-root `STATUS.md`; the project guidance document `AGENTS.md` is
+   process-only and is no longer used for status updates.)
 
 ## Session-End Sync Checklist
 At the end of each working session:
 1. update the active deliverable file if one exists
 2. update [`00-progress-tracker.md`](./00-progress-tracker.md)
-3. update [`../../AGENTS.md`](../../AGENTS.md)
+3. update repo-root [`../../STATUS.md`](../../STATUS.md) (do NOT write status updates to [`../../AGENTS.md`](../../AGENTS.md))
 4. record one short shipped-outcome note:
    - visible app/runtime change delivered
    - or `no visible app change` with reason
@@ -203,7 +206,7 @@ Instead:
 1. copy [`templates/deliverable-template.md`](./templates/deliverable-template.md) to a new `docs/plan/<family><slice>-...md` file
 2. set the new deliverable status to `specifying`
 3. write the showcase promise, demo script, failure/recovery script, quick operator test card, and evidence checklist
-4. update the tracker and `AGENTS.md`
+4. update the tracker and `STATUS.md`
 5. pass `Spec Gate`
 6. only then start implementation
 
