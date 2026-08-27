@@ -39,9 +39,9 @@
     "petCommandKeyId": "local-default"
   },
   "paths": {
-    "localWorkspaceRoot": ".",
-    "openClawWorkspaceRoot": "\\\\wsl$\\Ubuntu\\home\\user\\openclaw-workspace",
-    "obsidianVaultRoot": "W:\\AI\\PrimeaVault"
+    "localWorkspaceRoot": null,
+    "openClawWorkspaceRoot": null,
+    "obsidianVaultRoot": null
   },
   "ui": {
     "diagnosticsEnabled": false,

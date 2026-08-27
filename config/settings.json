@@ -30,12 +30,12 @@
   },
   "memory": {
     "enabled": true,
-    "adapterMode": "obsidian",
+    "adapterMode": "local",
     "mutationTransparencyPolicy": "logged",
     "writeLegacyJsonl": false
   },
   "openclaw": {
-    "enabled": true,
+    "enabled": false,
     "transport": "stub",
     "mode": "online",
     "agentId": "main",
@@ -51,9 +51,9 @@
     "petCommandKeyId": "local-default"
   },
   "paths": {
-    "localWorkspaceRoot": ".",
+    "localWorkspaceRoot": null,
     "openClawWorkspaceRoot": null,
-    "obsidianVaultRoot": "W:\\AI\\OpenClaw\\Memory\\Vault"
+    "obsidianVaultRoot": null
   },
   "behavior": {
     "boredomIntervalMs": 300000

@@ -1,0 +1,38 @@
+{
+  "schemaVersion": "vp-m0a-electron-spike-v1",
+  "command": "node .role-loop/steam-demo-m0a-isolated-development/spikes/run-electron-pre-ready-spike.js",
+  "projectRoot": "W:\\Dev\\virtual-pet",
+  "profileParent": "C:\\Users\\micma\\AppData\\Local\\Temp\\virtual-pet-m0a-electron-probe",
+  "validRoot": "C:\\Users\\micma\\AppData\\Local\\Temp\\virtual-pet-m0a-electron-probe\\valid-mtaiff8s-3e69bcd7aede08a6",
+  "exits": {
+    "valid": 0,
+    "invalid": 41
+  },
+  "checks": {
+    "cleanBaseline": true,
+    "validExitPropagated": true,
+    "invalidExitPropagated": true,
+    "invalidBeforeReady": true,
+    "validMarkerBound": true,
+    "allMutablePathsContained": true,
+    "credentialCanariesAbsent": true,
+    "repositoryUnchanged": true,
+    "normalCandidatesUnchanged": true,
+    "invalidCreatedNoProfile": true,
+    "validChildResidueZero": true,
+    "invalidChildResidueZero": true
+  },
+  "validResidue": [],
+  "invalidResidue": [],
+  "validStdoutKinds": [
+    "CHILD_PID=94360",
+    "{\"kind\":\"probe_ready\",\"ready\":true,\"profileId\":\"valid-mtaiff8s-3e69bcd7aede08a6\",\"canonicalRoot\":\"C:\\\\Users\\\\micma\\\\AppData\\\\Local\\\\Temp\\\\virtual-pet-m0a-electron-probe\\\\valid-mtaiff8s-3e69bcd7aede08a6\",\"everyPathContained\":true,\"receivedCredentialKeyCount\":0}",
+    "CHILD_EXIT=0 SIGNAL=none"
+  ],
+  "invalidStdoutKinds": [
+    "CHILD_PID=101312",
+    "{\"kind\":\"probe_refused\",\"code\":\"profile_id_root_mismatch\",\"ready\":false}",
+    "CHILD_EXIT=41 SIGNAL=none"
+  ],
+  "pass": true
+}

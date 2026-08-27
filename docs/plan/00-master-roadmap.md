@@ -1,6 +1,8 @@
 # Master Roadmap
 
 Related:
+- Product Vision: [`00-product-vision.md`](./00-product-vision.md)
+- Steam Demo Roadmap: [`00-steam-demo-roadmap.md`](./00-steam-demo-roadmap.md)
 - Workflow: [`00-development-workflow.md`](./00-development-workflow.md)
 - Progress Tracker: [`00-progress-tracker.md`](./00-progress-tracker.md)
 - Decisions Log: [`09-decisions-log.md`](./09-decisions-log.md)
@@ -9,14 +11,11 @@ Related:
 ## Current State
 - D01-D10 are complete historical v1 records.
 - The v1 roadmap is closed.
-- `11a-openclaw-memory-observability-surface` is accepted as the first completed post-v1 slice.
-- `11b-guided-pet-setup-and-markdown-bootstrap` is accepted as the second completed post-v1 slice.
-- There is currently no active post-v1 deliverable.
-- Post-v1 families `11` through `15` are roughed in here:
-  - [`11-15-post-v1-roadmap-rough-in.md`](./11-15-post-v1-roadmap-rough-in.md)
-- Future work should be created through the post-v1 workflow and deliverable template:
-  - [`00-development-workflow.md`](./00-development-workflow.md)
-  - [`templates/deliverable-template.md`](./templates/deliverable-template.md)
+- Accepted post-v1 work through `14ab` remains valid product foundation.
+- `14b-event-driven-watch-behavior` is blocked for one bounded Milestone 0 close-or-park attempt.
+- The active deliverable is [`steam-demo-m0-truth-before-production.md`](./steam-demo-m0-truth-before-production.md) in `specifying`.
+- Mic approved the five-layer product vision and [`One Day With Her` Steam-demo roadmap](./00-steam-demo-roadmap.md) on `2026-08-25`.
+- The old families 11-15 order is retained in [`11-15-post-v1-roadmap-rough-in.md`](./11-15-post-v1-roadmap-rough-in.md) as history/technical backlog, not current execution order.
 
 ## Post-v1 Delivery Model
 
@@ -26,31 +25,26 @@ Related:
 - Demo contract comes before implementation.
 - Failure and recovery behavior must be specified before implementation.
 - Operator acceptance is required for closure.
+- Gear 1 Direct is the default; process escalates only for consequence plus uncertainty.
+- Every development run ends runnable with a Value Receipt and Mic checkpoint.
+- One bounded correction cycle is allowed for the same failed checkpoint, then work stops for Mic.
 
 ### Naming
-- Use family-plus-slice naming:
-  - `11a-openclaw-memory-observability-surface`
-  - `12a-real-openclaw-dialog-parity`
-  - `13a-offline-identity-and-recent-recall`
-- Integer = feature family
-- Letter suffix = smallest showcase-first slice
+- Historical post-v1 work used family-plus-slice names such as `14b-event-driven-watch-behavior`.
+- Steam-demo work uses milestone IDs such as `steam-demo-m0-truth-before-production`; Architect plans may decompose a milestone into bounded `M0A`/`M0B`/`M0C` work items.
+- Names do not authorize implementation; each deliverable still requires a passed Spec Gate.
 
-## Post-v1 Families 11-15 Rough-In
-The agreed post-v1 family order is:
-1. `11` Observability / Setup / Provenance
-2. `12` Conversation / Bridge
-3. `13` Memory / Persona Continuity
-4. `14` Embodiment / Autonomy
-5. `15` Extension Showcase
+## Approved Steam Demo Milestones
+1. M0 Truth Before Production
+2. M1 Product Kernel
+3. M2 Core Day
+4. M3 Talk and Voice
+5. M4 Touch and Food
+6. M5 Pool Day Showcase Pack
+7. M6 Integrated One Day With Her
+8. M7 Steam Demo Hardening
 
-This family rough-in is preserved in:
-- [`11-15-post-v1-roadmap-rough-in.md`](./11-15-post-v1-roadmap-rough-in.md)
-
-Current planning guidance:
-- `11` now has an accepted baseline through `11a`.
-- `11b-guided-pet-setup-and-markdown-bootstrap` is accepted and closed.
-- `11c-repair-actions-and-provenance-visibility` is the next likely slice unless the user reprioritizes.
-- `12` through `15` remain rough placeholders until dedicated planning sessions lock their slice-level specs.
+Detailed outcomes, gates, deferrals, and stop rules live in [`00-steam-demo-roadmap.md`](./00-steam-demo-roadmap.md). The family 11-15 rough-in is preserved as historical design input only.
 
 ### Status Schema
 - `queued`
@@ -62,24 +56,26 @@ Current planning guidance:
 
 ### Gate Model
 - `Spec Gate`
-  - showcase promise, demo script, failure/recovery script, interfaces, and acceptance bar are ready
+  - showcase promise, Gear Admission, Owner Value Contract, demo/failure scripts, edit surface, and acceptance bar are ready
 - `Build Gate`
-  - first implementation slice exists, checks are green, and the slice is demoable
+  - one runnable increment exists, targeted checks are green, and Value Receipt + Mic trial card exist
 - `Acceptance Gate`
-  - operator-visible demo and failure/recovery script both pass with evidence logged
+  - Mic ran the required cards, visible/recovery behavior passed, and gave GO
 
 ### Start Rule
-1. If no deliverable is active, create a new `<family><slice>-...md` file from the template.
-2. Set status to `specifying`.
-3. Pass `Spec Gate`.
-4. Only then begin implementation.
+1. Select the next milestone or bounded sub-slice from the approved Steam-demo roadmap.
+2. Create a deliverable file from the template and set status to `specifying`.
+3. Record Gear Admission and Run 1 Owner Value Contract.
+4. Use Gear 3 design challenge only when catastrophic authority/architecture is new or unclear; use Gear 2 for a settled narrow consequential seam.
+5. Pass `Spec Gate`.
+6. Only then begin implementation.
 
 ### Closeout Rule
 1. `Spec Gate=passed`
 2. `Build Gate=passed`
 3. `Acceptance Gate=passed`
 4. Deliverable status set to `accepted`
-5. Deliverable file, tracker, and `AGENTS.md` all synced
+5. Deliverable file, tracker, and repo-root `STATUS.md` all synced
 
 ## Historical v1 Summary
 This section records the closed v1 roadmap and remains the historical baseline for the current product.

@@ -1,13 +1,13 @@
 # Deliverable XXx: Replace With Slice Title
 
-<!-- Copy this file to docs/plan/11a-your-slice-name.md before starting a new post-v1 deliverable. -->
+<!-- Copy this file to docs/plan/<roadmap-id>.md before starting a new deliverable. Historical family slices use 11a-style ids; current Steam-demo work uses steam-demo-mN-style ids. -->
 <!-- Replace all placeholder values. Keep the required sections and status/gate vocabulary intact. -->
 
-**Deliverable ID:** `11a-example-slice`  
-**Status:** `queued`  
-**Owner:** `Mic + Codex`  
-**Last Updated:** `YYYY-MM-DD`  
-**Depends On:** `list dependencies or 'none'`  
+**Deliverable ID:** `steam-demo-mN-example-slice`
+**Status:** `queued`
+**Owner:** `Mic + Primea`
+**Last Updated:** `YYYY-MM-DD`
+**Depends On:** `list dependencies or 'none'`
 **Blocks:** `list downstream dependency or 'none'`
 
 ## Objective
@@ -23,6 +23,26 @@
 
 ## Environment / Prerequisites
 - <!-- required runtime modes, local services, settings, or platform assumptions -->
+
+## Gear Admission (Mandatory)
+- Player-visible outcome or risk retired: `<!-- exact outcome -->`
+- Where Mic will see/play/inspect it: `<!-- exact surface/artifact -->`
+- Consequence tier and named prohibited result: `<!-- Tier A/B/C + failure -->`
+- Delivery gear: `<!-- Gear 1 Direct | Gear 2 Focused | Gear 3 Full -->`
+- Maximum independent agent dispatches: `<!-- 0 | 1 | 3 -->`
+- Mic checkpoint: `<!-- exact owner trial/decision -->`
+- Stop condition: `<!-- runnable terminal condition -->`
+
+## Owner Value Contract - Run 1 (Mandatory)
+- Run ID: `R1`
+- Player capability or risk retired: `<!-- exact increment -->`
+- Exact launch path: `<!-- command -->`
+- Exact player actions: `<!-- click/touch/type path -->`
+- Expected visible result: `<!-- what happens on screen/audio -->`
+- Automated non-human proof: `<!-- exact targeted commands -->`
+- Allowed edit surface: `<!-- exact files/modules -->`
+- Selected gear and dispatch budget: `<!-- gear + count -->`
+- Stop condition: `<!-- end runnable or stop -->`
 
 ## Showcase Promise (Mandatory)
 <!-- Describe the one visible operator outcome this slice exists to prove. -->
@@ -71,6 +91,22 @@
 - [ ] `<!-- screenshot path or note -->`
 - [ ] `<!-- terminal command output line copied -->`
 
+## Development Run Log / Value Receipts (Mandatory)
+### Run 1
+| Item | Result |
+|---|---|
+| Player capability now real | `<!-- result -->` |
+| Risk retired | `<!-- named risk or n/a -->` |
+| Working artifact | `<!-- file/system + real exercise -->` |
+| Exact Mic trial | `<!-- command + action path -->` |
+| Expected visible result | `<!-- result -->` |
+| Automated proof | `<!-- commands + outcomes -->` |
+| Mic observation | `pending` |
+| Spend | `<!-- dispatches, corrections, time/tokens if known -->` |
+| Remaining gap | `<!-- next visible capability/risk -->` |
+| Cut/defer | `<!-- intentional non-work -->` |
+| Recommendation | `GO | NO-GO` |
+
 ## Public Interfaces / Touchpoints
 - <!-- files, settings keys, commands, controls, IPC paths, UI surfaces, or docs touched by this slice -->
 
@@ -109,4 +145,6 @@
 - Pass `Spec Gate` before implementation begins.
 - Move to `implementing` only after the demo and failure scripts are stable.
 - If operator feedback finds visible gaps, set status to `iterating`.
+- Allow one bounded correction cycle for the same failed checkpoint, then stop for Mic.
+- Do not start the next player-facing run until Mic gives GO.
 - Use `accepted` only after the operator demo and failure/recovery script both pass.

@@ -1361,9 +1361,14 @@ function renderObservability() {
         "Paths / Sources",
         rows.paths || {},
         [
+          { label: "Profile Mode", value: formatText(rows.paths?.profileMode, "normal") },
+          { label: "Profile Root", value: formatText(rows.paths?.profileRoot, "Normal profile") },
           { label: "Local Root", value: formatText(rows.paths?.localWorkspaceRoot, "Unavailable") },
           { label: "OpenClaw Root", value: formatText(rows.paths?.openClawWorkspaceRoot, "Unavailable") },
           { label: "Obsidian Root", value: formatText(rows.paths?.obsidianVaultRoot, "Unavailable") },
+          { label: "Settings Override", value: formatText(rows.paths?.settingsOverridePath, "Default") },
+          { label: "Logs Root", value: formatText(rows.paths?.logsRoot, "Default") },
+          { label: "Acceptance Root", value: formatText(rows.paths?.acceptanceArtifactsRoot, "Temporary") },
           { label: "Active Layers", value: (rows.paths?.activeLayers || []).join(", ") || "base" },
         ],
         {

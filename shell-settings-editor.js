@@ -8,6 +8,7 @@ const {
   MIN_CHARACTER_SCALE_PERCENT,
   resolveRuntimeOverridePath,
 } = require("./settings-runtime");
+const { ISOLATED_LOCKED_PATCH_PREFIXES } = require("./runtime-profile-policy");
 
 const SHELL_SETTINGS_FIELDS = Object.freeze([
   Object.freeze({
@@ -511,6 +512,7 @@ function getFieldSource({
     settingsSourceMap && typeof settingsSourceMap === "object"
       ? settingsSourceMap[fieldKey]
       : null;
+  if (toOptionalString(sourceValue, "") === "profile") return "profile";
   if (toOptionalString(sourceValue, "") === "env") return "env";
   if (inOverride) {
     return app?.isPackaged ? "runtime" : "local";
@@ -525,9 +527,14 @@ function buildShellSettingsSnapshot({
   settingsSummary = {},
   settingsSourceMap = {},
   settingsFiles = {},
+  runtimeProfileAuthority = null,
   ts = Date.now(),
 } = {}) {
-  const overridePath = resolveRuntimeOverridePath({ app, projectRoot });
+  const overridePath = resolveRuntimeOverridePath({
+    app,
+    projectRoot,
+    runtimeProfileAuthority,
+  });
   const baseConfigPath =
     toOptionalString(settingsFiles?.baseConfigPath, null) ||
     path.join(projectRoot, "config", "settings.json");
@@ -566,7 +573,11 @@ function buildShellSettingsSnapshot({
       label: field.label,
       description: field.description,
       kind: field.kind,
-      editable: true,
+      editable:
+        runtimeProfileAuthority?.mode !== "isolated" ||
+        !ISOLATED_LOCKED_PATCH_PREFIXES.some(
+          (prefix) => field.key === prefix || field.key.startsWith(`${prefix}.`)
+        ),
       value,
       effectiveValue,
       source,

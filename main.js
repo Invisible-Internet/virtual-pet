@@ -102,6 +102,13 @@ const {
   persistRuntimeSettingsPatch,
   ROAMING_MODES,
 } = require("./settings-runtime");
+const {
+  assertProfileTargetBeforeWrite,
+  buildStartupLanePolicy,
+  createNormalRuntimeProfileAuthority,
+  prepareRuntimeProfileAuthority,
+  rethrowIsolationBoundaryError,
+} = require("./runtime-profile-policy");
 const { BASE_LAYOUT, computePetLayout } = require("./pet-layout");
 const {
   normalizePetBounds,
@@ -168,6 +175,37 @@ const {
   normalizeCycleId,
   selectDueCycle,
 } = require("./online-reflection-runtime");
+
+let runtimeProfileAuthority = createNormalRuntimeProfileAuthority();
+let runtimeProfileStartupError = null;
+if (process.env.PET_RUNTIME_PROFILE || process.env.PET_RUNTIME_PROFILE_ID) {
+  try {
+    runtimeProfileAuthority = prepareRuntimeProfileAuthority({
+      env: process.env,
+      projectRoot: __dirname,
+    });
+    app.setPath("userData", runtimeProfileAuthority.paths.userDataRoot);
+    app.setPath("sessionData", runtimeProfileAuthority.paths.sessionDataRoot);
+    app.setPath("crashDumps", runtimeProfileAuthority.paths.crashDumpsRoot);
+    app.setAppLogsPath(runtimeProfileAuthority.paths.logsRoot);
+  } catch (error) {
+    runtimeProfileStartupError = error;
+    console.error(`[runtime-profile] startup refused code=${error?.code || "PROFILE_STARTUP_REFUSED"} reason=${error?.reason || "unknown"}`);
+    app.exit(41);
+  }
+}
+const runtimeStartupLanePolicy = buildStartupLanePolicy(runtimeProfileAuthority);
+const ISOLATION_BOUNDARY_EXIT_CODE = 42;
+
+function failClosedRuntimeIsolationBoundary(error, stage) {
+  return rethrowIsolationBoundaryError(runtimeProfileAuthority, error, () => {
+    runtimeProfileStartupError = error;
+    console.error(
+      `[runtime-profile] fail closed stage=${stage} reason=${error?.reason || "unknown"}`
+    );
+    app.exit(ISOLATION_BOUNDARY_EXIT_CODE);
+  });
+}
 
 // Master diagnostics toggle: controls console logs, file logs, and renderer overlay.
 let DIAGNOSTICS_ENABLED = false;
@@ -2046,11 +2084,33 @@ function stepFling() {
 }
 
 function getLogFilePath() {
-  return path.join(__dirname, "pet-debug.log");
+  const logsRoot =
+    runtimeProfileAuthority?.mode === "isolated"
+      ? runtimeProfileAuthority.paths.logsRoot
+      : app.getPath("logs");
+  const logPath = path.join(logsRoot, "pet-debug.log");
+  assertProfileTargetBeforeWrite(runtimeProfileAuthority, logPath, "diagnostics_log");
+  return logPath;
+}
+
+function ensureDiagnosticsLogDirectory() {
+  const logPath = getLogFilePath();
+  const logDir = path.dirname(logPath);
+  assertProfileTargetBeforeWrite(runtimeProfileAuthority, logDir, "diagnostics_log_dir");
+  fs.mkdirSync(logDir, { recursive: true });
+  return logPath;
+}
+
+function rotateDiagnosticsLogBeforeOpen(logPath) {
+  if (!fs.existsSync(logPath)) return;
+  const { size } = fs.statSync(logPath);
+  if (size < MAX_LOG_FILE_BYTES) return;
+  const header = `${new Date().toISOString()} [pet-debug] log rotated at ${size} bytes\n`;
+  fs.writeFileSync(logPath, header, "utf8");
 }
 
 function maybeRotateDiagnosticsLog() {
-  if (!DIAGNOSTICS_ENABLED || !diagnosticsLogStream) return;
+  if (!diagnosticsLogStream) return;
   if (logLineCount % 250 !== 0) return;
 
   try {
@@ -2065,6 +2125,7 @@ function maybeRotateDiagnosticsLog() {
     fs.writeFileSync(logPath, truncatedHeader, "utf8");
     diagnosticsLogStream = fs.createWriteStream(logPath, { flags: "a" });
   } catch (error) {
+    failClosedRuntimeIsolationBoundary(error, "diagnostics_rotate");
     console.error("[pet-debug] failed to rotate diagnostics log", error);
   }
 }
@@ -2076,12 +2137,15 @@ function writeDiagnosticsLogLine(line) {
   // DIAGNOSTICS_ENABLED via logDiagnostics.
   if (!diagnosticsLogStream) {
     try {
-      diagnosticsLogStream = fs.createWriteStream(getLogFilePath(), { flags: "a" });
+      const logPath = ensureDiagnosticsLogDirectory();
+      rotateDiagnosticsLogBeforeOpen(logPath);
+      diagnosticsLogStream = fs.createWriteStream(logPath, { flags: "a" });
       diagnosticsLogStream.on("error", (error) => {
         diagnosticsLogStream = null;
         console.error("[pet-debug] diagnostics log stream error", error);
       });
     } catch (error) {
+      failClosedRuntimeIsolationBoundary(error, "diagnostics_open");
       return;
     }
   }
@@ -2095,15 +2159,17 @@ function initializeDiagnosticsLog() {
   if (!DIAGNOSTICS_ENABLED) return;
 
   try {
-    const logPath = getLogFilePath();
+    const logPath = ensureDiagnosticsLogDirectory();
+    rotateDiagnosticsLogBeforeOpen(logPath);
     const header = `${new Date().toISOString()} [pet-debug] diagnostics log started\n`;
-    fs.writeFileSync(logPath, header, "utf8");
+    fs.appendFileSync(logPath, header, "utf8");
     diagnosticsLogStream = fs.createWriteStream(logPath, { flags: "a" });
     diagnosticsLogStream.on("error", (error) => {
       console.error("[pet-debug] diagnostics log stream error", error);
     });
     console.log(`[pet-debug] writing diagnostics to ${logPath}`);
   } catch (error) {
+    failClosedRuntimeIsolationBoundary(error, "diagnostics_initialize");
     console.error("[pet-debug] failed to initialize diagnostics log", error);
   }
 }
@@ -2749,6 +2815,15 @@ function buildRuntimeSettingsSummary() {
       ? runtimeSettingsResolvedPaths
       : null;
   return {
+    profile: {
+      mode: runtimeProfileAuthority?.mode || "normal",
+      profileId: runtimeProfileAuthority?.profileId || null,
+      root: runtimeProfileAuthority?.root || null,
+      settingsOverridePath: runtimeProfileAuthority?.paths?.settingsOverridePath || null,
+      logsRoot: runtimeProfileAuthority?.paths?.logsRoot || null,
+      acceptanceArtifactsRoot:
+        runtimeProfileAuthority?.paths?.acceptanceArtifactsRoot || null,
+    },
     integrations: {
       spotify: {
         enabled: Boolean(integrations.spotify?.enabled),
@@ -2832,7 +2907,7 @@ function buildRuntimeSettingsSummary() {
           : null,
     },
     paths: {
-      localWorkspaceRoot: paths.localWorkspaceRoot || __dirname,
+      localWorkspaceRoot: paths.localWorkspaceRoot || null,
       openClawWorkspaceRoot: paths.openClawWorkspaceRoot || null,
       obsidianVaultRoot: paths.obsidianVaultRoot || null,
     },
@@ -3520,6 +3595,7 @@ function buildCurrentShellSettingsSnapshot() {
   return buildShellSettingsSnapshot({
     app,
     projectRoot: __dirname,
+    runtimeProfileAuthority,
     settingsSummary: buildRuntimeSettingsSummary(),
     settingsSourceMap: runtimeSettingsSourceMap,
     settingsFiles: runtimeSettingsFiles,
@@ -4024,6 +4100,7 @@ function initializeRuntimeSettings(reason = "startup") {
     app,
     projectRoot: __dirname,
     env: process.env,
+    runtimeProfileAuthority,
   });
   runtimeSettings = loaded.settings;
   runtimeSettingsSourceMap = loaded.sourceMap || {};
@@ -4065,8 +4142,10 @@ function initializeRuntimeSettings(reason = "startup") {
   }
   setDiagnosticsEnabled(Boolean(runtimeSettings?.ui?.diagnosticsEnabled), reason);
   applyRuntimePetLayout(reason);
-  initializeOpenClawPetCommandLaneRuntime();
-  initializeOpenClawPluginSkillLaneRuntime();
+  if (runtimeStartupLanePolicy.openclaw) {
+    initializeOpenClawPetCommandLaneRuntime();
+    initializeOpenClawPluginSkillLaneRuntime();
+  }
 }
 
 function createShellTrayIcon() {
@@ -7409,6 +7488,7 @@ function applyRuntimeSettingsPatch(patch, reason = "shell_settings_patch") {
     app,
     projectRoot: __dirname,
     patch,
+    runtimeProfileAuthority,
   });
   const touchedPaths = collectPatchPaths(patch);
   initializeRuntimeSettings(reason);
@@ -8222,12 +8302,15 @@ function logMemoryEvent(kind, payload = {}) {
 
 async function initializeMemoryPipelineRuntime() {
   const settings = buildRuntimeSettingsSummary();
-  if (!settings.memory.enabled) {
+  if (!settings.memory.enabled || !settings.paths.localWorkspaceRoot) {
+    const disabledReason = settings.memory.enabled
+      ? "local_workspace_unconfigured"
+      : "memory_disabled";
     memoryPipeline = null;
     latestMemorySnapshot = {
       requestedAdapterMode: settings.memory.adapterMode,
       activeAdapterMode: "disabled",
-      fallbackReason: "memory_disabled",
+      fallbackReason: disabledReason,
       localWorkspaceRoot: settings.paths.localWorkspaceRoot,
       openClawWorkspaceRoot: settings.paths.openClawWorkspaceRoot,
       obsidianVaultPath: settings.paths.obsidianVaultRoot,
@@ -8239,7 +8322,7 @@ async function initializeMemoryPipelineRuntime() {
     refreshPersonaSnapshotCache();
     emitMemorySnapshot(latestMemorySnapshot);
     reflectionRuntimeState.runtimeState = "suppressed";
-    reflectionRuntimeState.runtimeReason = "memory_disabled";
+    reflectionRuntimeState.runtimeReason = disabledReason;
     reflectionRuntimeState.inFlight = null;
     reflectionRuntimeState.retryAtMs.heartbeat = 0;
     reflectionRuntimeState.retryAtMs.digest = 0;
@@ -8261,6 +8344,7 @@ async function initializeMemoryPipelineRuntime() {
     obsidianVaultPath: settings.paths.obsidianVaultRoot,
     mutationTransparencyPolicy: settings.memory.mutationTransparencyPolicy,
     writeLegacyJsonl: settings.memory.writeLegacyJsonl,
+    writeBoundaryRoot: runtimeProfileAuthority?.root,
     logger: (kind, payload) => {
       logMemoryEvent(kind, payload);
       emitToRenderer("pet:memory", {
@@ -8279,6 +8363,7 @@ async function initializeMemoryPipelineRuntime() {
     await rehydrateReflectionRuntimeFromLogs("memory_runtime_start");
     logMemoryEvent("runtimeReady", snapshot);
   } catch (error) {
+    failClosedRuntimeIsolationBoundary(error, "memory_startup");
     console.warn(`[pet-memory] runtime initialization failed: ${error?.message || String(error)}`);
     const fallbackSettings = buildRuntimeSettingsSummary();
     latestMemorySnapshot = {
@@ -11321,6 +11406,7 @@ ipcMain.handle("pet:applySetupBootstrap", async (_event, payload) => {
     input: payload?.input,
     settingsSummary: buildRuntimeSettingsSummary(),
     resolvedPaths: runtimeSettingsResolvedPaths,
+    runtimeProfileAuthority,
     ts: Date.now(),
   });
   return result;
@@ -11850,7 +11936,8 @@ ipcMain.handle("pet:getAnimationManifest", (_event, characterId) => {
   return readAnimationManifest(characterId);
 });
 
-app.whenReady().then(async () => {
+let runtimeReadyPromise = null;
+if (!runtimeProfileStartupError) runtimeReadyPromise = app.whenReady().then(async () => {
   initializeRuntimeSettings("startup");
   initializeStateRuntime();
   initializeDialogRuntime();
@@ -11864,12 +11951,12 @@ app.whenReady().then(async () => {
   physicsTimer = setInterval(stepFling, FLING_CONFIG.stepMs);
   cursorTimer = setInterval(emitCursorState, CURSOR_EMIT_INTERVAL_MS);
   initializeExtensionPackRuntime();
-  initializeOpenClawBridgeRuntime();
-  startReflectionScheduler();
+  if (runtimeStartupLanePolicy.openclaw) initializeOpenClawBridgeRuntime();
+  if (runtimeStartupLanePolicy.reflectionScheduler) startReflectionScheduler();
   initializeCapabilityRegistry();
   await startCapabilityRegistry();
-  startLocalMediaPoller();
-  startBackgroundFreshRssPoller();
+  if (runtimeStartupLanePolicy.localMedia) startLocalMediaPoller();
+  if (runtimeStartupLanePolicy.freshRss) startBackgroundFreshRssPoller();
   requestForegroundWindowPoll("startup", true);
 
   screen.on("display-added", (_event, display) => {
@@ -11890,6 +11977,18 @@ app.whenReady().then(async () => {
     });
   });
 });
+
+if (runtimeReadyPromise) {
+  runtimeReadyPromise.catch((error) => {
+    try {
+      failClosedRuntimeIsolationBoundary(error, "runtime_ready");
+    } catch {
+      return;
+    }
+    console.error("[runtime-profile] runtime startup failed", error);
+    app.exit(1);
+  });
+}
 
 app.on("before-quit", () => {
   appIsQuitting = true;

@@ -7,6 +7,10 @@ const {
   OPENCLAW_WORKSPACE_FILES,
   OPENCLAW_WORKSPACE_FILE_TEMPLATES,
 } = require("../memory-pipeline");
+const {
+  assertProfileTargetBeforeWrite,
+  loadExistingRuntimeProfileAuthority,
+} = require("../runtime-profile-policy");
 
 const OBSIDIAN_REQUIRED_DIRS = Object.freeze([
   "01_Logs",
@@ -28,18 +32,20 @@ function isDirectory(targetPath) {
   }
 }
 
-function ensureDir(targetPath) {
+function ensureDir(targetPath, runtimeProfileAuthority = null) {
+  assertProfileTargetBeforeWrite(runtimeProfileAuthority, targetPath, "workspace_bootstrap_dir");
   fs.mkdirSync(targetPath, { recursive: true });
 }
 
-function ensureFile(targetPath, initialContent) {
+function ensureFile(targetPath, initialContent, runtimeProfileAuthority = null) {
   if (fs.existsSync(targetPath)) return false;
-  ensureDir(path.dirname(targetPath));
+  assertProfileTargetBeforeWrite(runtimeProfileAuthority, targetPath, "workspace_bootstrap_file");
+  ensureDir(path.dirname(targetPath), runtimeProfileAuthority);
   fs.writeFileSync(targetPath, initialContent, "utf8");
   return true;
 }
 
-function checkOpenClawWorkspace({ settings, resolvedPaths, bootstrapOpenClaw }) {
+function checkOpenClawWorkspace({ settings, resolvedPaths, bootstrapOpenClaw, runtimeProfileAuthority }) {
   if (!settings.openclaw.enabled) {
     return {
       status: "disabled",
@@ -88,7 +94,7 @@ function checkOpenClawWorkspace({ settings, resolvedPaths, bootstrapOpenClaw }) 
         const initialContent =
           OPENCLAW_WORKSPACE_FILE_TEMPLATES[fileName] ||
           `# ${fileName.replace(/\.md$/i, "")}\n\n`;
-        if (ensureFile(filePath, initialContent)) {
+        if (ensureFile(filePath, initialContent, runtimeProfileAuthority)) {
           createdFiles.push(filePath);
         }
       }
@@ -107,7 +113,7 @@ function checkOpenClawWorkspace({ settings, resolvedPaths, bootstrapOpenClaw }) 
   };
 }
 
-function checkObsidianVault({ settings, resolvedPaths, bootstrapObsidian }) {
+function checkObsidianVault({ settings, resolvedPaths, bootstrapObsidian, runtimeProfileAuthority }) {
   const obsidianRequested = settings.memory.adapterMode === "obsidian";
   if (!obsidianRequested && !bootstrapObsidian) {
     return {
@@ -138,7 +144,7 @@ function checkObsidianVault({ settings, resolvedPaths, bootstrapObsidian }) {
         createdDirs: [],
       };
     }
-    ensureDir(targetRoot);
+    ensureDir(targetRoot, runtimeProfileAuthority);
   } else if (!isDirectory(targetRoot)) {
     return {
       status: "not_directory",
@@ -156,7 +162,7 @@ function checkObsidianVault({ settings, resolvedPaths, bootstrapObsidian }) {
     if (!isDirectory(fullPath)) {
       missingDirs.push(fullPath);
       if (bootstrapObsidian) {
-        ensureDir(fullPath);
+        ensureDir(fullPath, runtimeProfileAuthority);
         createdDirs.push(fullPath);
       }
     }
@@ -216,14 +222,30 @@ function summarizeOutcome(outcome) {
 
 function run() {
   const projectRoot = path.resolve(__dirname, "..");
+  const isolatedRequested = Boolean(
+    process.env.PET_RUNTIME_PROFILE || process.env.PET_RUNTIME_PROFILE_ID
+  );
+  const runtimeProfileAuthority = isolatedRequested
+    ? loadExistingRuntimeProfileAuthority({ env: process.env })
+    : null;
   const settingsSnapshot = loadRuntimeSettings({
     projectRoot,
     env: process.env,
+    runtimeProfileAuthority,
   });
   const settings = settingsSnapshot.settings;
   const resolvedPaths = settingsSnapshot.resolvedPaths;
   const bootstrapOpenClaw = hasFlag("--bootstrap-openclaw");
   const bootstrapObsidian = hasFlag("--bootstrap-obsidian");
+  if (
+    (bootstrapOpenClaw || bootstrapObsidian) &&
+    !runtimeProfileAuthority &&
+    !hasFlag("--allow-normal-bootstrap")
+  ) {
+    throw new Error(
+      "normal bootstrap requires explicit --allow-normal-bootstrap owner intent"
+    );
+  }
 
   const outcome = {
     ts: new Date().toISOString(),
@@ -238,11 +260,13 @@ function run() {
       settings,
       resolvedPaths,
       bootstrapOpenClaw,
+      runtimeProfileAuthority,
     }),
     obsidian: checkObsidianVault({
       settings,
       resolvedPaths,
       bootstrapObsidian,
+      runtimeProfileAuthority,
     }),
   };
 

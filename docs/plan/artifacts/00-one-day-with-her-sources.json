@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "sources": [
+    {
+      "id": 1,
+      "url": "https://partner.steamgames.com/doc/gettingstarted/contentsurvey",
+      "title": "Steamworks Content Survey",
+      "accessed": "2026-08-25"
+    },
+    {
+      "id": 2,
+      "url": "https://huggingface.co/Qwen/Qwen3-1.7B",
+      "title": "Qwen3-1.7B model card",
+      "accessed": "2026-08-25"
+    },
+    {
+      "id": 3,
+      "url": "https://huggingface.co/api/models/Qwen/Qwen3-1.7B-GGUF/tree/main?recursive=true",
+      "title": "Qwen3-1.7B GGUF files",
+      "accessed": "2026-08-25"
+    },
+    {
+      "id": 4,
+      "url": "https://huggingface.co/ggml-org/SmolLM3-3B-GGUF",
+      "title": "SmolLM3-3B GGUF model card",
+      "accessed": "2026-08-25"
+    },
+    {
+      "id": 5,
+      "url": "https://huggingface.co/api/models/ggml-org/SmolLM3-3B-GGUF/tree/main?recursive=true",
+      "title": "SmolLM3-3B GGUF files",
+      "accessed": "2026-08-25"
+    },
+    {
+      "id": 6,
+      "url": "https://huggingface.co/microsoft/Phi-4-mini-instruct",
+      "title": "Phi-4-mini-instruct model card",
+      "accessed": "2026-08-25"
+    },
+    {
+      "id": 7,
+      "url": "https://github.com/ggml-org/llama.cpp",
+      "title": "llama.cpp",
+      "accessed": "2026-08-25"
+    },
+    {
+      "id": 8,
+      "url": "https://hermes-agent.nousresearch.com/docs/user-guide/features/api-server",
+      "title": "Hermes Agent API Server",
+      "accessed": "2026-08-25"
+    }
+  ]
+}

@@ -178,6 +178,13 @@ function run() {
       },
     },
     settingsSummary: {
+      profile: {
+        mode: "isolated",
+        root: localRoot,
+        settingsOverridePath: path.join(localRoot, "settings", "settings.json"),
+        logsRoot: path.join(localRoot, "logs"),
+        acceptanceArtifactsRoot: path.join(localRoot, "acceptance"),
+      },
       memory: {
         enabled: true,
         adapterMode: "obsidian",
@@ -248,6 +255,13 @@ function run() {
   assert(
     healthy.rows.paths.activeLayers.includes("env"),
     "paths row should include env as an active layer"
+  );
+  assertEqual(healthy.rows.paths.profileMode, "isolated", "paths row should expose profile mode");
+  assertEqual(healthy.rows.paths.profileRoot, localRoot, "paths row should expose profile root");
+  assert(
+    healthy.rows.paths.logsRoot === path.join(localRoot, "logs") &&
+      healthy.rows.paths.acceptanceArtifactsRoot === path.join(localRoot, "acceptance"),
+    "paths row should expose isolated log and acceptance roots"
   );
   const memoryDetail = buildObservabilityDetail({
     snapshot: healthy,

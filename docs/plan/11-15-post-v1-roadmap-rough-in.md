@@ -1,5 +1,7 @@
 # Post-v1 Roadmap Rough-In: Families 11-15
 
+> **Status:** HISTORICAL / TECHNICAL BACKLOG. Mic approved [`00-product-vision.md`](./00-product-vision.md) and [`00-steam-demo-roadmap.md`](./00-steam-demo-roadmap.md) on `2026-08-25`. The family order below no longer controls execution.
+
 Related:
 - Workflow: [`00-development-workflow.md`](./00-development-workflow.md)
 - Progress Tracker: [`00-progress-tracker.md`](./00-progress-tracker.md)
@@ -8,9 +10,9 @@ Related:
 - D10 Research Baseline: [`10-local-brain-and-personality-feasibility.md`](./10-local-brain-and-personality-feasibility.md)
 
 ## Summary
-This rough-in preserves the agreed post-v1 roadmap shape so a future session can resume without re-deciding the major themes.
+This rough-in preserves the subsystem-family history and accepted design contracts. It is useful evidence and backlog input, not the current product roadmap.
 
-Locked ordering:
+Historical ordering:
 1. `11` Observability / Setup / Provenance
 2. `12` Conversation / Bridge
 3. `13` Memory / Persona Continuity
@@ -33,9 +35,9 @@ Planning status:
 - `13d-online-reflection-and-runtime-sync` is accepted and closed (`Spec/Build/Acceptance Gates passed`).
 - `14a-deliberate-roam-policy-and-monitor-avoidance` is accepted and closed (`Spec/Build/Acceptance Gates` passed on `2026-03-08`).
 - `14ab-active-window-avoidance` is accepted and closed (all gates passed `2026-03-09`).
-- `14b-event-driven-watch-behavior` is the active deliverable in `specifying` (activated `2026-08-22`), with explicit playful-watch handoff from `14ab` (edge inspect -> media watch behaviors); spec lives in `docs/plan/14b-event-driven-watch-behavior.md`.
-- Families `13` through `15` now use one cohesive execution sequence (`12c` through `15c`) with locked control-model decisions for family `14`.
-- All future work follows the post-v1 workflow in [`00-development-workflow.md`](./00-development-workflow.md).
+- `14b-event-driven-watch-behavior` is blocked for one bounded Steam Demo M0 close-or-park attempt.
+- Unbuilt `14c`-`15c` ideas are backlog candidates only; they must be re-admitted through the approved Steam-demo milestones.
+- Current work follows [`00-steam-demo-roadmap.md`](./00-steam-demo-roadmap.md) and the post-v1 workflow.
 
 ## Locked Assumptions
 - `11a` is observability-first.
@@ -50,10 +52,11 @@ Planning status:
 | `11` | Observability / Setup / Provenance | Make the current OpenClaw, model, memory, and fallback setup visible and understandable inside the app. | `11a`/`11b`/`11c`/`11d` accepted and closed |
 | `12` | Conversation / Bridge | Make pet chat feel like real OpenClaw conversation, not narrow status/introspection. | `12a`/`12b`/`12c`/`12d`/`12e` accepted and closed |
 | `13` | Memory / Persona Continuity | Make online and offline feel like the same pet with recall and stable personality. | `13a`/`13b`/`13c`/`13d` accepted and closed |
-| `14` | Embodiment / Autonomy | Make the pet move and react more deliberately, unobtrusively, and believably. | `14b` active in `specifying`; `14c`-`15c` remain rough queued |
+| `14` | Embodiment / Autonomy | Make the pet move and react more deliberately, unobtrusively, and believably. | Historical backlog: `14b` blocked for M0 disposition; later slices require roadmap re-admission |
 | `15` | Extension Showcase | Prove the extension system with a real add-on and a polished end-to-end flow. | Rough only |
 
-## Cohesive Post-12b Execution Sequence (`12c`-`15c`)
+## Historical Post-12b Execution Sequence (`12c`-`15c`)
+This list records the prior sequence. It is not the current execution order.
 1. `12c-guarded-openclaw-pet-command-lane`
 2. `12d-openclaw-plugin-and-skill-virtual-pet-lane`
 3. `12e-guided-openclaw-connectivity-and-pairing`

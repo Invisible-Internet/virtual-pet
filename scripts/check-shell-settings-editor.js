@@ -11,6 +11,7 @@ const {
   buildShellSettingsSnapshot,
   validateShellSettingsPatch,
 } = require("../shell-settings-editor");
+const { prepareRuntimeProfileAuthority } = require("../runtime-profile-policy");
 
 function assert(condition, message) {
   if (!condition) {
@@ -212,6 +213,41 @@ async function run() {
   const openclawField = persistedSnapshot.fields.find((field) => field.key === "openclaw.enabled");
   assert(openclawField, "openclaw field should exist in persisted snapshot");
   assert(openclawField.value === false, "persisted snapshot should reflect saved openclaw value");
+
+  const profileTemp = await makeTempProjectRoot("isolated-authority");
+  const authority = prepareRuntimeProfileAuthority({
+    env: {
+      PET_RUNTIME_PROFILE: "isolated",
+      PET_RUNTIME_PROFILE_ID: "editor-0123456789abcdef",
+    },
+    tempRoot: profileTemp,
+    projectRoot: root,
+  });
+  const isolatedLoaded = loadRuntimeSettings({
+    projectRoot: root,
+    env: {},
+    runtimeProfileAuthority: authority,
+  });
+  const isolatedSnapshot = buildShellSettingsSnapshot({
+    projectRoot: root,
+    settingsSummary: isolatedLoaded.settings,
+    settingsSourceMap: isolatedLoaded.sourceMap,
+    settingsFiles: isolatedLoaded.files,
+    runtimeProfileAuthority: authority,
+  });
+  assert(
+    isolatedSnapshot.overridePath === authority.paths.settingsOverridePath,
+    "isolated editor should read only the profile override"
+  );
+  const isolatedPathField = isolatedSnapshot.fields.find(
+    (field) => field.key === "paths.localWorkspaceRoot"
+  );
+  const isolatedUiField = isolatedSnapshot.fields.find(
+    (field) => field.key === "ui.characterScalePercent"
+  );
+  assert(isolatedPathField?.source === "profile", "isolated locked field should show profile source");
+  assert(isolatedPathField?.editable === false, "isolated path field should be read-only");
+  assert(isolatedUiField?.editable === true, "isolated visual field should remain editable");
 
   console.log("[shell-settings-editor] checks passed");
 }

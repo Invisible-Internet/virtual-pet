@@ -2,6 +2,10 @@
 
 const fs = require("fs");
 const path = require("path");
+const {
+  ISOLATION_ERROR_CODE,
+  assertProfileTargetBeforeWrite,
+} = require("./runtime-profile-policy");
 
 const MEMORY_ADAPTER_MODES = Object.freeze({
   local: "local",
@@ -19,7 +23,7 @@ const OPENCLAW_WORKSPACE_BOOTSTRAP_MODES = Object.freeze({
   create: "create",
 });
 
-const DEFAULT_OBSIDIAN_VAULT_PATH = "W:\\AI\\PrimeaVault";
+const DEFAULT_OBSIDIAN_VAULT_PATH = null;
 const DEFAULT_PROMOTION_THRESHOLDS = Object.freeze({
   minimumInteractionCount: 3,
   minimumPersistenceHours: 6,
@@ -109,26 +113,30 @@ function toOneLineJson(value, fallback = "{}") {
   }
 }
 
-async function ensureDir(dirPath) {
+async function ensureDir(dirPath, writeGuard = null) {
+  if (writeGuard) writeGuard(dirPath, "mkdir");
   await fs.promises.mkdir(dirPath, { recursive: true });
 }
 
-async function ensureFileWithInitialContent(filePath, initialContent = "") {
+async function ensureFileWithInitialContent(filePath, initialContent = "", writeGuard = null) {
   try {
     await fs.promises.access(filePath, fs.constants.F_OK);
   } catch {
-    await ensureDir(path.dirname(filePath));
+    if (writeGuard) writeGuard(filePath, "create_file");
+    await ensureDir(path.dirname(filePath), writeGuard);
     await fs.promises.writeFile(filePath, initialContent, "utf8");
   }
 }
 
-async function appendLine(filePath, line) {
-  await ensureDir(path.dirname(filePath));
+async function appendLine(filePath, line, writeGuard = null) {
+  if (writeGuard) writeGuard(filePath, "append_file");
+  await ensureDir(path.dirname(filePath), writeGuard);
   await fs.promises.appendFile(filePath, `${line}\n`, "utf8");
 }
 
-async function appendBlock(filePath, blockText) {
-  await ensureDir(path.dirname(filePath));
+async function appendBlock(filePath, blockText, writeGuard = null) {
+  if (writeGuard) writeGuard(filePath, "append_file");
+  await ensureDir(path.dirname(filePath), writeGuard);
   await fs.promises.appendFile(filePath, blockText, "utf8");
 }
 
@@ -169,7 +177,7 @@ async function detectMissingWorkspaceFiles(workspaceRoot) {
   return missing;
 }
 
-async function ensureOpenClawWorkspaceFiles(workspaceRoot) {
+async function ensureOpenClawWorkspaceFiles(workspaceRoot, writeGuard = null) {
   const created = [];
   const existing = [];
   for (const filename of OPENCLAW_WORKSPACE_FILES) {
@@ -180,7 +188,7 @@ async function ensureOpenClawWorkspaceFiles(workspaceRoot) {
     }
     const initialContent =
       OPENCLAW_WORKSPACE_FILE_TEMPLATES[filename] || `# ${filename.replace(/\.md$/i, "")}\n\n`;
-    await ensureFileWithInitialContent(targetPath, initialContent);
+    await ensureFileWithInitialContent(targetPath, initialContent, writeGuard);
     created.push(targetPath);
   }
   return {
@@ -194,6 +202,7 @@ async function migrateLegacyJsonlToMarkdown({
   markdownFilePath,
   entryTitlePrefix,
   logger,
+  writeGuard,
 }) {
   if (!legacyFilePath || !markdownFilePath) {
     return {
@@ -246,9 +255,10 @@ async function migrateLegacyJsonlToMarkdown({
       const ts = asSafeString(payload?.ts, toIsoTimestamp(Date.now()));
       const outcome = asSafeString(payload?.outcome, "unknown");
       const title = `${ts} | migrated_legacy_${entryTitlePrefix} | outcome=${outcome} | index=${index + 1}`;
-      await appendMarkdownJsonEntry(markdownFilePath, title, payload);
+      await appendMarkdownJsonEntry(markdownFilePath, title, payload, "##", writeGuard);
       migratedCount += 1;
-    } catch {
+    } catch (error) {
+      if (error?.code === ISOLATION_ERROR_CODE) throw error;
       parseErrorCount += 1;
     }
   }
@@ -270,8 +280,8 @@ async function migrateLegacyJsonlToMarkdown({
   };
 }
 
-async function appendMarkdownJsonEntry(filePath, title, payload, headingPrefix = "##") {
-  await ensureFileWithInitialContent(filePath, "");
+async function appendMarkdownJsonEntry(filePath, title, payload, headingPrefix = "##", writeGuard = null) {
+  await ensureFileWithInitialContent(filePath, "", writeGuard);
   const lines = [
     `${headingPrefix} ${title}`,
     "```json",
@@ -279,7 +289,7 @@ async function appendMarkdownJsonEntry(filePath, title, payload, headingPrefix =
     "```",
     "",
   ];
-  await appendBlock(filePath, `${lines.join("\n")}\n`);
+  await appendBlock(filePath, `${lines.join("\n")}\n`, writeGuard);
 }
 
 function createLocalAdapter({
@@ -287,6 +297,7 @@ function createLocalAdapter({
   writeLegacyJsonl,
   workspaceFilePolicy = "skip",
   logger,
+  writeGuard,
 }) {
   const memoryRoot = path.join(workspaceRoot, "memory");
   const localPaths = {
@@ -307,25 +318,27 @@ function createLocalAdapter({
     rootPath: workspaceRoot,
     paths: localPaths,
     async ensureLayout() {
-      await ensureDir(localPaths.memoryDir);
-      await ensureFileWithInitialContent(localPaths.promotionDecisionsFile, "# Promotion Decisions\n\n");
-      await ensureFileWithInitialContent(localPaths.identityMutationsFile, "# Identity Mutations\n\n");
+      await ensureDir(localPaths.memoryDir, writeGuard);
+      await ensureFileWithInitialContent(localPaths.promotionDecisionsFile, "# Promotion Decisions\n\n", writeGuard);
+      await ensureFileWithInitialContent(localPaths.identityMutationsFile, "# Identity Mutations\n\n", writeGuard);
 
       await migrateLegacyJsonlToMarkdown({
         legacyFilePath: localPaths.legacyPromotionDecisionsLog,
         markdownFilePath: localPaths.promotionDecisionsFile,
         entryTitlePrefix: "promotion_decision",
         logger,
+        writeGuard,
       });
       await migrateLegacyJsonlToMarkdown({
         legacyFilePath: localPaths.legacyIdentityMutationsLog,
         markdownFilePath: localPaths.identityMutationsFile,
         entryTitlePrefix: "identity_mutation",
         logger,
+        writeGuard,
       });
 
       if (workspaceFilePolicy === "create") {
-        await ensureOpenClawWorkspaceFiles(workspaceRoot);
+        await ensureOpenClawWorkspaceFiles(workspaceRoot, writeGuard);
         return { missingWorkspaceFiles: [] };
       }
 
@@ -354,36 +367,36 @@ function createLocalAdapter({
     },
     async appendObservation(observation) {
       const targetFile = this.getObservationLogPath(observation.tsMs);
-      await ensureFileWithInitialContent(targetFile, `# Memory Log ${toDateKey(observation.tsMs)}\n\n`);
+      await ensureFileWithInitialContent(targetFile, `# Memory Log ${toDateKey(observation.tsMs)}\n\n`, writeGuard);
       const line =
         `- ${observation.ts} | type=${observation.observationType}` +
         ` | source=${observation.source}` +
         ` | evidence=${observation.evidenceTag}` +
         ` | correlationId=${observation.correlationId}` +
         ` | payload=${toOneLineJson(observation.payload)}`;
-      await appendLine(targetFile, line);
+      await appendLine(targetFile, line, writeGuard);
       return targetFile;
     },
     async appendPromotionDecision(decision) {
       const title = `${decision.ts} | outcome=${decision.outcome} | candidate=${decision.candidateType}`;
-      await appendMarkdownJsonEntry(localPaths.promotionDecisionsFile, title, decision);
+      await appendMarkdownJsonEntry(localPaths.promotionDecisionsFile, title, decision, "##", writeGuard);
       if (writeLegacyJsonl) {
-        await appendLine(localPaths.legacyPromotionDecisionsLog, toOneLineJson(decision));
+        await appendLine(localPaths.legacyPromotionDecisionsLog, toOneLineJson(decision), writeGuard);
       }
       return localPaths.promotionDecisionsFile;
     },
     async appendIdentityMutationAudit(entry) {
       const title = `${entry.ts} | outcome=${entry.outcome} | section=${entry.section}`;
-      await appendMarkdownJsonEntry(localPaths.identityMutationsFile, title, entry);
+      await appendMarkdownJsonEntry(localPaths.identityMutationsFile, title, entry, "##", writeGuard);
       if (writeLegacyJsonl) {
-        await appendLine(localPaths.legacyIdentityMutationsLog, toOneLineJson(entry));
+        await appendLine(localPaths.legacyIdentityMutationsLog, toOneLineJson(entry), writeGuard);
       }
       return localPaths.identityMutationsFile;
     },
   };
 }
 
-function createObsidianAdapter(vaultRoot) {
+function createObsidianAdapter(vaultRoot, writeGuard = null) {
   const obsidianPaths = {
     logsDir: path.join(vaultRoot, "01_Logs"),
     userDir: path.join(vaultRoot, "02_User"),
@@ -401,20 +414,22 @@ function createObsidianAdapter(vaultRoot) {
     rootPath: vaultRoot,
     paths: obsidianPaths,
     async ensureLayout() {
-      await ensureDir(obsidianPaths.logsDir);
-      await ensureDir(obsidianPaths.userDir);
-      await ensureDir(obsidianPaths.primeaDir);
-      await ensureDir(obsidianPaths.analysisDir);
-      await ensureDir(obsidianPaths.systemDir);
-      await ensureFileWithInitialContent(obsidianPaths.userMusicFile, "# User Music\n\n");
-      await ensureFileWithInitialContent(obsidianPaths.primeaIdentityFile, "# Primea Music Identity\n\n");
+      await ensureDir(obsidianPaths.logsDir, writeGuard);
+      await ensureDir(obsidianPaths.userDir, writeGuard);
+      await ensureDir(obsidianPaths.primeaDir, writeGuard);
+      await ensureDir(obsidianPaths.analysisDir, writeGuard);
+      await ensureDir(obsidianPaths.systemDir, writeGuard);
+      await ensureFileWithInitialContent(obsidianPaths.userMusicFile, "# User Music\n\n", writeGuard);
+      await ensureFileWithInitialContent(obsidianPaths.primeaIdentityFile, "# Primea Music Identity\n\n", writeGuard);
       await ensureFileWithInitialContent(
         obsidianPaths.mutationAuditFile,
-        "# Identity Mutations\n\n"
+        "# Identity Mutations\n\n",
+        writeGuard
       );
       await ensureFileWithInitialContent(
         obsidianPaths.promotionDecisionsFile,
-        "# Promotion Decisions\n\n"
+        "# Promotion Decisions\n\n",
+        writeGuard
       );
       return { missingWorkspaceFiles: [] };
     },
@@ -429,24 +444,24 @@ function createObsidianAdapter(vaultRoot) {
     },
     async appendObservation(observation) {
       const targetFile = this.getObservationLogPath(observation.tsMs);
-      await ensureFileWithInitialContent(targetFile, `# Tier-1 Observations ${toDateKey(observation.tsMs)}\n\n`);
+      await ensureFileWithInitialContent(targetFile, `# Tier-1 Observations ${toDateKey(observation.tsMs)}\n\n`, writeGuard);
       const line =
         `- ${observation.ts} | type=${observation.observationType}` +
         ` | source=${observation.source}` +
         ` | evidence=${observation.evidenceTag}` +
         ` | correlationId=${observation.correlationId}` +
         ` | payload=${toOneLineJson(observation.payload)}`;
-      await appendLine(targetFile, line);
+      await appendLine(targetFile, line, writeGuard);
       return targetFile;
     },
     async appendPromotionDecision(decision) {
       const title = `${decision.ts} | outcome=${decision.outcome} | candidate=${decision.candidateType}`;
-      await appendMarkdownJsonEntry(obsidianPaths.promotionDecisionsFile, title, decision);
+      await appendMarkdownJsonEntry(obsidianPaths.promotionDecisionsFile, title, decision, "##", writeGuard);
       return obsidianPaths.promotionDecisionsFile;
     },
     async appendIdentityMutationAudit(entry) {
       const title = `${entry.ts} | outcome=${entry.outcome} | section=${entry.section}`;
-      await appendMarkdownJsonEntry(obsidianPaths.mutationAuditFile, title, entry);
+      await appendMarkdownJsonEntry(obsidianPaths.mutationAuditFile, title, entry, "##", writeGuard);
       return obsidianPaths.mutationAuditFile;
     },
   };
@@ -462,6 +477,7 @@ class MemoryPipelineRuntime {
     obsidianVaultPath = DEFAULT_OBSIDIAN_VAULT_PATH,
     mutationTransparencyPolicy = MUTATION_TRANSPARENCY_POLICIES.logged,
     writeLegacyJsonl = true,
+    writeBoundaryRoot = null,
     logger,
   } = {}) {
     const normalizedPaths = asObject(paths);
@@ -480,6 +496,14 @@ class MemoryPipelineRuntime {
     );
     this._writeLegacyJsonl = Boolean(writeLegacyJsonl);
     this._logger = typeof logger === "function" ? logger : () => {};
+    this._writeBoundaryRoot = asSafeString(writeBoundaryRoot, "");
+    this._writeBoundaryAuthority = this._writeBoundaryRoot
+      ? { mode: "isolated", root: path.resolve(this._writeBoundaryRoot) }
+      : null;
+    this._writeGuard = this._writeBoundaryAuthority
+      ? (targetPath, operation) =>
+          assertProfileTargetBeforeWrite(this._writeBoundaryAuthority, targetPath, operation)
+      : null;
 
     this._adapter = null;
     this._activeAdapterMode = MEMORY_ADAPTER_MODES.local;
@@ -527,11 +551,13 @@ class MemoryPipelineRuntime {
 
   async start() {
     const localTarget = await this._resolveLocalWorkspaceTarget();
+    if (this._writeGuard) this._writeGuard(localTarget.workspaceRoot, "memory_adapter_root");
     const localAdapter = createLocalAdapter({
       workspaceRoot: localTarget.workspaceRoot,
       writeLegacyJsonl: this._writeLegacyJsonl,
       workspaceFilePolicy: localTarget.workspaceFilePolicy,
       logger: this._logger,
+      writeGuard: this._writeGuard,
     });
 
     let adapter = localAdapter;
@@ -542,12 +568,14 @@ class MemoryPipelineRuntime {
       try {
         const stats = await fs.promises.stat(this._obsidianVaultPath);
         if (stats.isDirectory()) {
-          adapter = createObsidianAdapter(this._obsidianVaultPath);
+          if (this._writeGuard) this._writeGuard(this._obsidianVaultPath, "memory_adapter_root");
+          adapter = createObsidianAdapter(this._obsidianVaultPath, this._writeGuard);
           activeAdapterMode = MEMORY_ADAPTER_MODES.obsidian;
         } else {
           fallbackReason = "obsidian_vault_not_directory";
         }
-      } catch {
+      } catch (error) {
+        if (error?.code === ISOLATION_ERROR_CODE) throw error;
         fallbackReason = "obsidian_vault_missing";
       }
     }
@@ -558,6 +586,7 @@ class MemoryPipelineRuntime {
         ? layoutResult.missingWorkspaceFiles
         : [];
     } catch (error) {
+      if (error?.code === ISOLATION_ERROR_CODE) throw error;
       if (activeAdapterMode === MEMORY_ADAPTER_MODES.obsidian) {
         this._logger("adapterFallback", {
           requestedAdapterMode: this._requestedAdapterMode,
@@ -676,7 +705,13 @@ class MemoryPipelineRuntime {
       };
     }
 
-    const outcome = await ensureOpenClawWorkspaceFiles(this._openClawWorkspaceRoot);
+    if (this._writeGuard) {
+      this._writeGuard(this._openClawWorkspaceRoot, "openclaw_bootstrap_root");
+    }
+    const outcome = await ensureOpenClawWorkspaceFiles(
+      this._openClawWorkspaceRoot,
+      this._writeGuard
+    );
     this._missingWorkspaceFiles = await detectMissingWorkspaceFiles(this._openClawWorkspaceRoot);
     this._logger("workspaceBootstrapCompleted", {
       targetRoot: this._openClawWorkspaceRoot,

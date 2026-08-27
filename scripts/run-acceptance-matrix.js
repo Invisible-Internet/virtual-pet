@@ -1,10 +1,31 @@
 "use strict";
 
 const fs = require("fs");
+const os = require("os");
 const path = require("path");
+const {
+  createNormalRuntimeProfileAuthority,
+  loadExistingRuntimeProfileAuthority,
+  resolveAcceptanceArtifactDirectory,
+} = require("../runtime-profile-policy");
 
 const PROJECT_ROOT = path.join(__dirname, "..");
-const ARTIFACTS_DIR = path.join(PROJECT_ROOT, "docs", "plan", "artifacts");
+const ISOLATED_REQUESTED = Boolean(
+  process.env.PET_RUNTIME_PROFILE || process.env.PET_RUNTIME_PROFILE_ID
+);
+const RUNTIME_PROFILE_AUTHORITY = ISOLATED_REQUESTED
+  ? loadExistingRuntimeProfileAuthority({ env: process.env })
+  : createNormalRuntimeProfileAuthority();
+const ARTIFACT_RESOLUTION = resolveAcceptanceArtifactDirectory({
+  authority: RUNTIME_PROFILE_AUTHORITY,
+  args: process.argv.slice(2),
+  projectRoot: PROJECT_ROOT,
+  tempRoot: os.tmpdir(),
+  runId: `run-${Date.now().toString(36)}-${Math.floor(Math.random() * 0xffffff)
+    .toString(16)
+    .padStart(6, "0")}`,
+});
+const ARTIFACTS_DIR = ARTIFACT_RESOLUTION.directory;
 const JSON_ARTIFACT_PATH = path.join(ARTIFACTS_DIR, "08-acceptance-smoke.json");
 const MARKDOWN_ARTIFACT_PATH = path.join(ARTIFACTS_DIR, "08-acceptance-smoke.md");
 
@@ -50,6 +71,13 @@ const CASES = Object.freeze([
     deliverable: "05a-obsidian-workspace-bootstrap-and-connectivity",
     scenario: "Settings precedence, path validation warnings, and persistence patches remain deterministic.",
     script: "scripts/check-settings-runtime.js",
+  },
+  {
+    id: "M0A-isolated-development-profile",
+    deliverable: "steam-demo-m0-truth-before-production",
+    scenario:
+      "Isolated settings and memory writes stay under one owned profile while decoy live roots remain unchanged.",
+    script: "scripts/check-isolated-write-boundary.js",
   },
   {
     id: "D06-integrations",
@@ -352,6 +380,9 @@ async function run() {
   }
   console.log(
     `[acceptance-matrix] ${report.summary.passed}/${report.summary.total} automated checks passed`
+  );
+  console.log(
+    `[acceptance-matrix] artifacts=${ARTIFACTS_DIR} source=${ARTIFACT_RESOLUTION.source}`
   );
 
   if (report.summary.failed > 0) {

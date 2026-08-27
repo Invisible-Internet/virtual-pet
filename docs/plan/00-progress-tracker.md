@@ -1,6 +1,8 @@
 # Documentation Progress Tracker
 
 Related:
+- Product Vision: [`00-product-vision.md`](./00-product-vision.md)
+- Steam Demo Roadmap: [`00-steam-demo-roadmap.md`](./00-steam-demo-roadmap.md)
 - Workflow: [`00-development-workflow.md`](./00-development-workflow.md)
 - Roadmap: [`00-master-roadmap.md`](./00-master-roadmap.md)
 - Decisions: [`09-decisions-log.md`](./09-decisions-log.md)
@@ -26,69 +28,132 @@ Historical v1 deliverables keep their original wording and remain archived histo
 
 ## Post-v1 Gate Model
 - `Spec Gate`
-  - spec, showcase promise, demo script, and failure/recovery script are ready
+  - Gear Admission, Owner Value Contract, showcase/demo/failure scripts, edit surface, and acceptance bar are ready
 - `Build Gate`
-  - first implementation slice exists and checks are green
+  - a runnable increment exists, targeted checks are green, and Value Receipt + Mic trial card exist
 - `Acceptance Gate`
-  - operator-visible demo passes and evidence is logged
+  - Mic ran the required cards, visible/recovery behavior passed, and gave GO
 
 ## Current Deliverable
-- Current Deliverable: `14b-event-driven-watch-behavior`
-- Workflow State: `implementing`
-- Current Status: `implementing`
+- Current Deliverable: `steam-demo-m0-truth-before-production`
+- Workflow State: `specifying`
+- Current Status: `specifying` (M0A accepted; M0B/M0C pending)
 - Last Completed Deliverable: `14ab-active-window-avoidance`
-- Next Detailed Target: `14c-touch-and-gaze-reactions` (roadmap sequence; rough only)
+- Prior Active Deliverable: `14b-event-driven-watch-behavior` (`blocked`; one M0 close-or-park attempt remains)
+- Next Detailed Target: M0B Gear-1 close-or-park contract when Mic explicitly continues
 - Next Queued Target: `none`
 - Current Gate State:
-  - `Spec Gate`: `passed` (`2026-08-24`; operator reviewed drafted deliverable as-is; field-test iteration spec deltas locked 2026-08-24 + 2026-08-25)
-  - `Build Gate`: `passed` (`2026-08-25`; three slices implemented, checks green: syntax/contracts/acceptance -> `29/29`)
-  - `Acceptance Gate`: `pending` (third operator field-test pass required after Bored churn fix + sheet restructure)
+  - `M0A Spec Gate`: `passed`
+  - `M0A Build Gate`: `passed_by_owner_override`
+  - `M0A Acceptance Gate`: `accepted`
+  - `M0 umbrella Spec Gate`: `in_progress`
 
-## Post-v1 Family Rough-In
-Locked family order:
-1. `11` Observability / Setup / Provenance
-2. `12` Conversation / Bridge
-3. `13` Memory / Persona Continuity
-4. `14` Embodiment / Autonomy
-5. `15` Extension Showcase
+## Approved Steam Demo Roadmap
+Execution order is now the approved [`One Day With Her` roadmap](./00-steam-demo-roadmap.md):
+1. M0 Truth Before Production
+2. M1 Product Kernel
+3. M2 Core Day
+4. M3 Talk and Voice
+5. M4 Touch and Food
+6. M5 Pool Day Showcase Pack
+7. M6 Integrated One Day With Her
+8. M7 Steam Demo Hardening
 
-Planning state:
-- `11` has an accepted baseline through `11a`.
-- `11b` is now accepted and closed.
-- `11c` is now accepted and closed.
-- `11d-settings-editor-and-service-controls` is now accepted and closed.
-- `12a-real-openclaw-dialog-parity` is now accepted and closed (`Spec/Build/Acceptance Gates passed`).
-- `12b-chat-shell-and-conversation-presence` is now accepted and closed (`Spec/Build/Acceptance Gates passed`).
-- `12c-guarded-openclaw-pet-command-lane` is accepted and closed (`Spec/Build/Acceptance Gates passed`).
-- `12d-openclaw-plugin-and-skill-virtual-pet-lane` is accepted and closed (`Spec/Build/Acceptance Gates passed`; Acceptance on `2026-03-06`).
-- `12e-guided-openclaw-connectivity-and-pairing` is accepted and closed (`Spec/Build/Acceptance Gates passed`; Acceptance on `2026-03-06`).
-- `13a-offline-identity-and-recent-recall` is accepted and closed (`Spec/Build/Acceptance Gates passed`; Acceptance on `2026-03-07`).
-- `13b-persona-snapshot-synthesis-and-provenance` is accepted and closed (`Spec/Build/Acceptance Gates passed`; Acceptance on `2026-03-07`).
-- `13c-persona-aware-offline-dialog-and-proactive-behavior` is accepted and closed (`Spec/Build/Acceptance Gates passed`; Acceptance on `2026-03-08`).
-- `13d-online-reflection-and-runtime-sync` is accepted and closed (`Spec/Build/Acceptance Gates passed`; Acceptance on `2026-03-08`).
-- `14a-deliberate-roam-policy-and-monitor-avoidance` is accepted and closed (`Spec/Build/Acceptance Gates` passed on `2026-03-08`).
-- `14ab-active-window-avoidance` is accepted and closed (`Spec Gate` passed on `2026-03-08`; `Build Gate` passed on `2026-03-09`; `Acceptance Gate` passed on `2026-03-09`).
-- `14b-event-driven-watch-behavior` is the active deliverable in `specifying` (activated `2026-08-22` after green post-dormancy sanity run; `Spec Gate` not started).
-- Families `13` through `15` now follow the cohesive `12c`-`15c` sequence in rough-in, with family-14 control/animation policy decisions locked.
-- Full family notes live in [`11-15-post-v1-roadmap-rough-in.md`](./11-15-post-v1-roadmap-rough-in.md).
+The former families 11-15 order remains in [`11-15-post-v1-roadmap-rough-in.md`](./11-15-post-v1-roadmap-rough-in.md) as accepted history and technical backlog only. It no longer determines what ships next.
 
 ## How To Start A New Deliverable
 1. Read [`00-development-workflow.md`](./00-development-workflow.md).
-2. Copy [`templates/deliverable-template.md`](./templates/deliverable-template.md) to a new `docs/plan/<family><slice>-...md` file.
+2. Copy [`templates/deliverable-template.md`](./templates/deliverable-template.md) to a new `docs/plan/<roadmap-id>.md` file.
 3. Set the new deliverable status to `specifying`.
-4. Fill in the showcase promise, operator demo script, failure/recovery script, quick operator test card, acceptance evidence checklist, public interfaces/touchpoints, and acceptance bar.
+4. Fill in Gear Admission, Run 1 Owner Value Contract, showcase/demo/failure scripts, Mic test card, Value Receipt shell, interfaces, and acceptance bar.
 5. Update this tracker and `STATUS.md` (repo root) to point to the new deliverable. (Since `2026-08-25`, per Mic, status updates go to `STATUS.md`, not the project guidance document.)
 6. Pass `Spec Gate` before implementation begins.
 
 ## Next 3 Actions
-1. Run the FIFTH operator field-test pass: WatchMode must settle into a dominant SIT, occasionally stand up (rising chance the longer you watch) then sit back down via the `GetUp`/`SitDown` transition beats; Bored must cycle its five colored beats with NO `Bored -> Idle` churn; ambient roam legs are calmer (idle-dominant, occasional `Pace`).
-2. Verify `pet-debug.log` (always-on): every state line carries `clip=` + `reason=` + `source=`; Bored beat trail is visible as repeated `state=Bored clip=Fidget` / `clip=Pace` / `clip=Sleep...` lines (NOT all `IdleReady`); `[pet-watch]` beat lines record each lane start; a stale-allowlist run would now show `visualFallback=clip:...` instead of a silent same-animation.
-3. Log acceptance evidence (`D14b-event-driven-watch-behavior` + Status captures + a `pet-debug.log` excerpt proving the beat trail) and pass `Acceptance Gate`.
+1. Stop; do not auto-start M0B.
+2. On Mic's next explicit continue, prepare M0B's Gear-1 close-or-park Owner Value Contract.
+3. Keep M0A's two UX and two launcher assertion debts visible without reopening accepted M0A.
 
 ## Blockers
-- None currently.
+- M0 umbrella Spec Gate is in progress; M0A Spec Gate has passed.
+- M0A has no open gate; it is accepted with explicit nonblocking debt.
+- Nonblocking debt: literal missing-PID fixture and exact expected-root assertion.
+- M0B/M0C remain separately gated; neither was started by the M0A acceptance ruling.
 
 ## Last Session Summary
+- `2026-08-27` M0A final acceptance:
+  - Mic ruled `GO M0A with both UX defects logged as nonblocking debt`;
+  - Spec, Build, and Acceptance gates terminal;
+  - M0B/M0C remain separately gated and were not started.
+- `2026-08-27` M0A Mic trial:
+  - exact isolated paths matched; product quit cleanly with zero residue;
+  - live Primea SOUL sentinel and tracked canonical evidence unchanged;
+  - automatic reflection wrote only beneath the profile;
+  - runtime integrations disabled, but Spotify/FreshRSS dropdown faces contradicted their Disabled VALUE rows;
+  - `Run Reflection Now` was not discoverable;
+  - recommendation: GO M0A with UX debt because the privacy invariant passed.
+- `2026-08-26` M0A proportional owner override:
+  - Mic overrode the evidence-only terminal `NO-GO` and passed Build Gate;
+  - terminal review had 0 P0/P1 and proved disputed runtime behavior correct;
+  - two test assertions logged as nonblocking debt;
+  - next checkpoint is the prepared sentinel-backed Mic app trial.
+- `2026-08-26` M0A terminal closure review:
+  - both P1s and malformed-settings P2 closed;
+  - launcher runtime behavior correct for missing PID and exact root;
+  - residual P2: durable test uses nonnumeric rather than absent PID and suffix rather than exact-root assertion;
+  - verdict `NO-GO — OWNER DECISION REQUIRED`; 0 P0, 0 P1; source digest unchanged.
+- `2026-08-26` M0A closure source freeze:
+  - exact 2 P1 + 2 P2 closure completed with witnessed RED/GREEN tests;
+  - isolation, syntax, contracts, layout, assets, and acceptance `30/30` passed;
+  - ordinary acceptance canonical hashes unchanged; machine-path scan/deletions zero;
+  - 23-file closure digest `176520c81e3a0d40a3cf5544cc7a578055778116faf16c2b72fbe63766c1451b`;
+  - terminal closure review dispatch `3 / 3` running; Mic card/M0B blocked until verdict.
+- `2026-08-26` M0A owner closure exception:
+  - Mic authorized closure of the exact 2 P1 + 2 P2 findings and one extra focused reviewer;
+  - plan v3 is `READY FOR BUILDER`; Primea builds direct with strict TDD;
+  - no app/live/provider/canonical-write/M0B action is authorized during closure.
+- `2026-08-26` M0A final focused review:
+  - verdict `NO-GO — OWNER DECISION REQUIRED`;
+  - P1: `--artifact-dir` can select tracked canonical acceptance output without `--write-canonical`;
+  - P1: main-process memory and diagnostics catches swallow tagged isolation refusals instead of failing closed;
+  - P2: malformed profile settings soft-fail; launcher lifecycle tests under-cover the claimed matrix;
+  - forced-parent-kill residue classified a non-blocking harness caveat;
+  - source-freeze digest unchanged; no source/config/docs/state edits by the reviewer.
+- `2026-08-26` M0A direct build source freeze:
+  - `npm start` now launches a unique isolated profile by default; normal/live mode is explicit through `npm run start:normal`;
+  - Electron mutable paths bind pre-ready; child credentials are allowlisted; settings, memory, setup, diagnostics, and acceptance writes are profile-contained/fail-closed;
+  - Status exposes profile authority and ordinary acceptance writes to temp rather than tracked canonical reports;
+  - real GUI smoke rendered the pet offline and wrote only under one preserved temp profile;
+  - syntax/contracts/layout/assets passed; acceptance `30/30`; canonical hashes unchanged; machine-path scan and deletion count were zero;
+  - final focused review dispatch `2 / 2` is running; M0A Acceptance remains open for Mic's sentinel-backed test card.
+- `2026-08-26` M0A owner re-scope:
+  - Mic selected Gear 2 now that authority is settled: Primea direct build + one fresh final focused review;
+  - transitional M0A independent dispatch budget is 2 total (v1 reviewer spent, final reviewer reserved);
+  - M0A Spec Gate passed for plan v2's exact surface; correction budget remains exhausted;
+  - no external/live/provider/credential/canonical-evidence action authorized.
+- `2026-08-26` M0A architecture checkpoint:
+  - plan v1 independently blocked with six P0/P1 findings;
+  - required disposable Electron pre-ready/launcher spike passed 12/12, including contained user/session/crash/log paths, credential-canary stripping, invalid-before-ready exit, exit propagation, and zero PID residue;
+  - plan v2 consumed M0A's one correction cycle and is ready, with no product-source edits;
+  - recommendation: re-scope the now-settled local-isolation boundary to Gear 2 (Primea direct build + one fresh final review), or Mic may approve one extra dispatch to preserve strict Gear 3.
+  - shipped outcome: `no visible app change` (named runtime premise retired before implementation).
+- `2026-08-25` proportional workflow reset:
+  - Virtual Pet adopted project-only Gear 1 Direct / Gear 2 Focused / Gear 3 Full selection with initial dispatch budgets `0/1/3`.
+  - Full `role-loop` mechanics now apply only after Gear 3 is selected; every gear gets one bounded correction cycle, then stops for Mic.
+  - Every development run must end runnable with an Owner Value Contract, Value Receipt, exact Mic trial, spend, debt, and `GO/NO-GO` recommendation.
+  - M0 split: M0A Gear 3; M0B and M0C Gear 1.
+  - Mic owner checkpoint: `GO` - adopt the workflow and use it for M0; M0 Spec Gate remains `not_started`.
+  - `AGENTS.md` was reduced from rolling status/history to static project authority; `STATUS.md` remains current-state authority.
+  - shipped outcome: `no visible app change` (project workflow/authority improvement only).
+- `2026-08-25` product inventory + owner roadmap review:
+  - Mic approved the five-layer product model: Mind / Body / Life / World / Toybox.
+  - The Steam demo container is `One Day With Her`: real-time self-sufficient daily life with accelerated preview, text + TTS, optional agent Mind, touch/food, and a built-in Pool Day content pack.
+  - Offline Brain comparison is mandatory M0; authored fallback remains, but no further dialogue-tree expansion before the model verdict.
+  - Generic authenticated agent endpoint tested with Hermes is primary; OpenClaw remains a second adapter.
+  - Premium complete base game + optional first-party activity/outfit DLC + later community mods is the commercial sequence.
+  - Canonical docs promoted: `00-product-vision.md`, `00-steam-demo-roadmap.md`, archived inventory, and `steam-demo-m0-truth-before-production.md`.
+  - `14b` moved to `blocked` for one M0 close-or-park attempt; the old 11-15 order is historical backlog.
+  - shipped outcome: `no visible app change` (inventory, owner decisions, roadmap approval, and documentation authority sync only).
 - `14b` operator FOURTH field review: WatchMode-calm redesign + Bored clip-availability fix + always-on forensics logging (fourth implementation slice shipped):
   - operator field test returned: (a) Bored STILL the same idle animation the whole time; (b) WatchMode cycled idle/walk/run far too often AND too energetically — should mostly SIT/lay with a slow-rising chance to stand up; (c) "I think you are reading the logs wrong or looking at the wrong logs" — log reliability is now an explicit requirement
   - root cause (Bored same-animation, CONFIRMED): the state-runtime **clip-availability gate** silently stripped every placeholder clip (Fidget/Pace/Sleep/Sit/Stand) down to the `IdleReady` fallback whenever a state runtime was built from a stale 7-state allowlist (a session started before the slice-3 manifest update, or a manifest-read failure). Beats cycled fine internally but every beat rendered as neutral idle — exactly the reported symptom.

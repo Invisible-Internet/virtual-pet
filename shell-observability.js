@@ -257,6 +257,10 @@ function buildPathsRow({
   validation,
 }) {
   const activeLayers = buildActiveSettingsLayers(settingsSourceMap);
+  const profile =
+    settingsSummary?.profile && typeof settingsSummary.profile === "object"
+      ? settingsSummary.profile
+      : {};
   return {
     state: validation.state,
     reason:
@@ -268,6 +272,11 @@ function buildPathsRow({
     localWorkspaceRoot: toOptionalString(settingsSummary?.paths?.localWorkspaceRoot, null),
     openClawWorkspaceRoot: toOptionalString(settingsSummary?.paths?.openClawWorkspaceRoot, null),
     obsidianVaultRoot: toOptionalString(settingsSummary?.paths?.obsidianVaultRoot, null),
+    profileMode: toOptionalString(profile.mode, "normal") || "normal",
+    profileRoot: toOptionalString(profile.root, null),
+    settingsOverridePath: toOptionalString(profile.settingsOverridePath, null),
+    logsRoot: toOptionalString(profile.logsRoot, null),
+    acceptanceArtifactsRoot: toOptionalString(profile.acceptanceArtifactsRoot, null),
     resolvedPaths: resolvedPaths && typeof resolvedPaths === "object" ? resolvedPaths : {},
     settingsFiles: settingsFiles && typeof settingsFiles === "object" ? settingsFiles : {},
     sourceMap: settingsSourceMap && typeof settingsSourceMap === "object" ? settingsSourceMap : {},

@@ -2,6 +2,7 @@
 
 const fs = require("fs");
 const path = require("path");
+const { assertProfileTargetBeforeWrite } = require("./runtime-profile-policy");
 const {
   DEFAULT_PERSONA_PROFILE_ID,
   loadPersonaProfiles,
@@ -876,8 +877,9 @@ function replaceOrAppendManagedBlock(existingContent, managedBlock) {
   return ensureTrailingNewline(trimmed.length > 0 ? `${trimmed}\n\n${managedBlock}` : managedBlock);
 }
 
-async function writeManagedFile(root, file) {
+async function writeManagedFile(root, file, runtimeProfileAuthority = null) {
   const filePath = path.join(root, file.fileId);
+  assertProfileTargetBeforeWrite(runtimeProfileAuthority, filePath, "setup_write");
   let nextContent = "";
   let operation = "create";
   try {
@@ -900,7 +902,13 @@ async function writeManagedFile(root, file) {
   };
 }
 
-async function applySetupBootstrap({ input = {}, settingsSummary = {}, resolvedPaths = {}, ts = Date.now() } = {}) {
+async function applySetupBootstrap({
+  input = {},
+  settingsSummary = {},
+  resolvedPaths = {},
+  runtimeProfileAuthority = null,
+  ts = Date.now(),
+} = {}) {
   const preview = previewSetupBootstrap({ input, settingsSummary, resolvedPaths, ts });
   if (!preview.ok) {
     return {
@@ -914,7 +922,7 @@ async function applySetupBootstrap({ input = {}, settingsSummary = {}, resolvedP
     const writes = [];
     for (const file of preview.files) {
       // eslint-disable-next-line no-await-in-loop
-      writes.push(await writeManagedFile(target.root, file));
+      writes.push(await writeManagedFile(target.root, file, runtimeProfileAuthority));
     }
     targetResults.push({
       targetId: target.targetId,

@@ -7,6 +7,7 @@ const {
   loadRuntimeSettings,
   persistRuntimeSettingsPatch,
 } = require("../settings-runtime");
+const { prepareRuntimeProfileAuthority } = require("../runtime-profile-policy");
 
 function assert(condition, message) {
   if (!condition) {
@@ -439,12 +440,128 @@ async function testPersistRuntimeSettingsPatch() {
   );
 }
 
+async function testIsolatedProfileOverridesEveryLiveLayerWithoutReadingCredentials() {
+  const root = await makeTempProjectRoot("isolated-profile");
+  const decoyBase = path.join(root, "decoy-base");
+  const decoyLocal = path.join(root, "decoy-local");
+  await fs.promises.mkdir(decoyBase, { recursive: true });
+  await fs.promises.mkdir(decoyLocal, { recursive: true });
+  await writeJson(path.join(root, "config", "settings.json"), {
+    memory: { enabled: true, adapterMode: "obsidian", writeLegacyJsonl: true },
+    openclaw: { enabled: true, transport: "http", authTokenRef: "PET_OPENCLAW_AUTH_TOKEN" },
+    paths: {
+      localWorkspaceRoot: decoyBase,
+      openClawWorkspaceRoot: decoyBase,
+      obsidianVaultRoot: decoyBase,
+    },
+  });
+  await writeJson(path.join(root, "config", "settings.local.json"), {
+    paths: {
+      localWorkspaceRoot: decoyLocal,
+      openClawWorkspaceRoot: decoyLocal,
+      obsidianVaultRoot: decoyLocal,
+    },
+  });
+  const profileId = "settings-0123456789abcdef";
+  const profileTempRoot = await makeTempProjectRoot("isolated-profile-authority");
+  const authority = prepareRuntimeProfileAuthority({
+    env: { PET_RUNTIME_PROFILE: "isolated", PET_RUNTIME_PROFILE_ID: profileId },
+    tempRoot: profileTempRoot,
+    projectRoot: root,
+  });
+  await writeJson(authority.paths.settingsOverridePath, {
+    ui: { characterScalePercent: 123 },
+    openclaw: { enabled: true },
+    paths: { localWorkspaceRoot: decoyLocal },
+  });
+  const env = { PET_UI_CHARACTER_HITBOX_SCALE_PERCENT: "117" };
+  for (const key of ["PET_OPENCLAW_AUTH_TOKEN", "PET_OPENCLAW_PET_COMMAND_SECRET", "OPENAI_API_KEY"]) {
+    Object.defineProperty(env, key, {
+      enumerable: true,
+      get() {
+        throw new Error(`credential key read: ${key}`);
+      },
+    });
+  }
+
+  const loaded = loadRuntimeSettings({
+    projectRoot: root,
+    env,
+    runtimeProfileAuthority: authority,
+  });
+  assert(loaded.settings.memory.adapterMode === "local", "isolated memory should be local");
+  assert(loaded.settings.memory.writeLegacyJsonl === false, "isolated legacy writes should be off");
+  assert(loaded.settings.openclaw.enabled === false, "isolated OpenClaw should be disabled");
+  assert(loaded.settings.openclaw.authToken === null, "isolated auth token should be absent");
+  assert(loaded.settings.openclaw.petCommandSharedSecret === null, "isolated command secret should be absent");
+  assert(
+    loaded.settings.paths.localWorkspaceRoot === authority.paths.localWorkspaceRoot &&
+      loaded.settings.paths.openClawWorkspaceRoot === authority.paths.openClawWorkspaceRoot &&
+      loaded.settings.paths.obsidianVaultRoot === authority.paths.obsidianVaultRoot,
+    "isolated paths should come only from profile authority"
+  );
+  assert(loaded.settings.ui.characterScalePercent === 123, "profile UI override should load");
+  assert(loaded.settings.ui.characterHitboxScalePercent === 117, "safe UI env override should load");
+  assert(!loaded.sourceMap.localConfig, "project local config must not be active in isolated mode");
+  assert(loaded.sourceMap.runtimeProfile === "isolated", "profile source marker should be visible");
+
+  const persisted = persistRuntimeSettingsPatch({
+    projectRoot: root,
+    runtimeProfileAuthority: authority,
+    patch: { ui: { characterScalePercent: 130 } },
+  });
+  assert(persisted.overridePath === authority.paths.settingsOverridePath, "isolated patch should stay in profile");
+  let blocked = false;
+  try {
+    persistRuntimeSettingsPatch({
+      projectRoot: root,
+      runtimeProfileAuthority: authority,
+      patch: { paths: { localWorkspaceRoot: decoyBase } },
+    });
+  } catch (error) {
+    blocked = error?.reason === "locked_settings_patch";
+  }
+  assert(blocked, "isolated locked path patch should fail closed");
+
+  await fs.promises.writeFile(authority.paths.settingsOverridePath, "{ malformed", "utf8");
+  let malformedError = null;
+  try {
+    loadRuntimeSettings({
+      projectRoot: root,
+      env: {},
+      runtimeProfileAuthority: authority,
+    });
+  } catch (error) {
+    malformedError = error;
+  }
+  assert(
+    malformedError?.reason === "profile_settings_invalid",
+    "malformed isolated profile settings should fail closed"
+  );
+}
+
+function testTrackedDefaultsArePortableAndOffline() {
+  const projectRoot = path.resolve(__dirname, "..");
+  const settings = JSON.parse(fs.readFileSync(path.join(projectRoot, "config", "settings.json"), "utf8"));
+  const memorySource = fs.readFileSync(path.join(projectRoot, "memory-pipeline.js"), "utf8");
+  const exampleSource = fs.readFileSync(path.join(projectRoot, "config", "settings.local.example.json"), "utf8");
+  assert(settings.memory?.adapterMode === "local", "tracked memory adapter should default local");
+  assert(settings.openclaw?.enabled === false, "tracked OpenClaw should default disabled");
+  assert(settings.paths?.localWorkspaceRoot === null, "tracked local workspace should require explicit authority");
+  assert(settings.paths?.openClawWorkspaceRoot === null, "tracked OpenClaw root should be empty");
+  assert(settings.paths?.obsidianVaultRoot === null, "tracked Obsidian root should be empty");
+  assert(!memorySource.includes("W:\\\\AI"), "memory runtime must not carry a machine-specific default");
+  assert(!exampleSource.includes("W:\\\\AI"), "example settings must not carry a machine-specific default");
+}
+
 async function run() {
   await testLayeredPrecedenceAndEnvOverrides();
   await testInvalidLocalJsonHandled();
   await testPolicyWarnings();
   await testWebSocketTransportNormalization();
   await testPersistRuntimeSettingsPatch();
+  await testIsolatedProfileOverridesEveryLiveLayerWithoutReadingCredentials();
+  testTrackedDefaultsArePortableAndOffline();
   console.log("[settings-runtime] checks passed");
 }
 

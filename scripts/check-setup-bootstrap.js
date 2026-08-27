@@ -11,6 +11,7 @@ const {
   previewSetupBootstrap,
   applySetupBootstrap,
 } = require("../setup-bootstrap");
+const { ISOLATION_ERROR_CODE } = require("../runtime-profile-policy");
 
 function assert(condition, message) {
   if (!condition) {
@@ -211,6 +212,32 @@ async function run() {
       updatedIdentity.includes("- Q: favorite game | A: Mario Kart"),
     "identity should persist extra offline facts as Q/A rows"
   );
+
+  const boundaryRoot = path.join(tempRoot, "isolated-profile");
+  const outsideSetupRoot = path.join(tempRoot, "outside-setup");
+  fs.mkdirSync(boundaryRoot, { recursive: true });
+  fs.mkdirSync(outsideSetupRoot, { recursive: true });
+  let boundaryError = null;
+  try {
+    await applySetupBootstrap({
+      input: {
+        petName: "Boundary",
+        birthday: "2026-08-26",
+        companionName: "Mic",
+        companionTimezone: "America/Phoenix",
+      },
+      settingsSummary: {
+        openclaw: { enabled: false },
+        paths: { localWorkspaceRoot: outsideSetupRoot, openClawWorkspaceRoot: null },
+      },
+      resolvedPaths: { localRoot: outsideSetupRoot, openClawRoot: null },
+      runtimeProfileAuthority: { mode: "isolated", root: boundaryRoot },
+    });
+  } catch (error) {
+    boundaryError = error;
+  }
+  assert(boundaryError?.code === ISOLATION_ERROR_CODE, "setup should reject an outside profile target");
+  assert(!fs.existsSync(path.join(outsideSetupRoot, "SOUL.md")), "setup must reject before first write");
   const updatedUser = fs.readFileSync(path.join(localRoot, "USER.md"), "utf8");
   assert(updatedUser.includes("Pronouns: he/him"), "user should include pronouns from user gender");
 

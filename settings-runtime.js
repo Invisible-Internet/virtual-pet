@@ -20,6 +20,11 @@ const {
   MUTATION_TRANSPARENCY_POLICIES,
   DEFAULT_OBSIDIAN_VAULT_PATH,
 } = require("./memory-pipeline");
+const {
+  RuntimeProfileError,
+  assertProfileTargetBeforeWrite,
+  assertRuntimeSettingsPatchAllowed,
+} = require("./runtime-profile-policy");
 
 // 14b iteration: how long continuous media watch stays "engaged" before the
 // Bored state takes over (boredness timer). Operator-tunable in Settings.
@@ -48,6 +53,17 @@ const KNOWN_ACCESSORY_IDS = new Set(["headphones"]);
 const KNOWN_QUICK_PROP_IDS = new Set(["poolRing"]);
 
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "::1"]);
+const ISOLATED_SETTINGS_ENV_KEYS = Object.freeze([
+  "PET_ROAMING_MODE",
+  "PET_ROAMING_ZONE",
+  "PET_UI_DIAGNOSTICS_ENABLED",
+  "PET_UI_CHARACTER_SCALE_PERCENT",
+  "PET_UI_CHARACTER_HITBOX_SCALE_PERCENT",
+  "PET_WARDROBE_ACCESSORIES",
+  "PET_INVENTORY_QUICK_PROPS",
+  "PET_DIALOG_ALWAYS_SHOW_BUBBLE",
+  "PET_BOREDNESS_INTERVAL_MS",
+]);
 
 function toBoolean(value, fallback) {
   if (typeof value === "boolean") return value;
@@ -134,6 +150,68 @@ function mergeObjects(base, override) {
     result[key] = value;
   }
   return result;
+}
+
+function buildIsolatedSettingsEnv(env) {
+  const safe = {};
+  for (const key of ISOLATED_SETTINGS_ENV_KEYS) {
+    if (Object.prototype.hasOwnProperty.call(env || {}, key)) safe[key] = env[key];
+  }
+  return safe;
+}
+
+function applyIsolatedProfileOverlay(settings, runtimeProfileAuthority, sourceMap = null) {
+  if (runtimeProfileAuthority?.mode !== "isolated") return settings;
+  const next = deepClone(settings) || {};
+  next.memory = {
+    ...(next.memory || {}),
+    enabled: true,
+    adapterMode: MEMORY_ADAPTER_MODES.local,
+    writeLegacyJsonl: false,
+  };
+  next.openclaw = {
+    ...(next.openclaw || {}),
+    enabled: false,
+    transport: OPENCLAW_TRANSPORTS.stub,
+    mode: BRIDGE_MODES.offline,
+    authTokenRef: null,
+    authToken: null,
+    petCommandSharedSecretRef: null,
+    petCommandSharedSecret: null,
+    allowNonLoopback: false,
+  };
+  next.paths = {
+    localWorkspaceRoot: runtimeProfileAuthority.paths.localWorkspaceRoot,
+    openClawWorkspaceRoot: runtimeProfileAuthority.paths.openClawWorkspaceRoot,
+    obsidianVaultRoot: runtimeProfileAuthority.paths.obsidianVaultRoot,
+  };
+  next.integrations = mergeObjects(next.integrations || {}, {
+    spotify: { enabled: false, available: false, backgroundEnrichmentEnabled: false },
+    freshRss: { enabled: false, available: false, backgroundEnrichmentEnabled: false },
+  });
+  next.sensors = mergeObjects(next.sensors || {}, {
+    media: { enabled: false },
+  });
+  if (sourceMap) {
+    sourceMap.runtimeProfile = "isolated";
+    for (const key of [
+      "memory.enabled",
+      "memory.adapterMode",
+      "memory.writeLegacyJsonl",
+      "openclaw.enabled",
+      "openclaw.transport",
+      "openclaw.mode",
+      "paths.localWorkspaceRoot",
+      "paths.openClawWorkspaceRoot",
+      "paths.obsidianVaultRoot",
+      "integrations.spotify.enabled",
+      "integrations.freshRss.enabled",
+      "sensors.media.enabled",
+    ]) {
+      sourceMap[key] = "profile";
+    }
+  }
+  return next;
 }
 
 function safeReadJson(filePath, warnings, errors) {
@@ -262,7 +340,7 @@ function buildDefaultSettings(projectRoot) {
       petCommandKeyId: "local-default",
     },
     paths: {
-      localWorkspaceRoot: projectRoot,
+      localWorkspaceRoot: null,
       openClawWorkspaceRoot: null,
       obsidianVaultRoot: DEFAULT_OBSIDIAN_VAULT_PATH,
     },
@@ -733,7 +811,10 @@ function applyEnvOverrides(settings, env, sourceMap) {
   return next;
 }
 
-function resolveRuntimeOverridePath({ app, projectRoot } = {}) {
+function resolveRuntimeOverridePath({ app, projectRoot, runtimeProfileAuthority } = {}) {
+  if (runtimeProfileAuthority?.mode === "isolated") {
+    return runtimeProfileAuthority.paths.settingsOverridePath;
+  }
   const root = projectRoot || process.cwd();
   if (app?.isPackaged && app && typeof app.getPath === "function") {
     return path.join(app.getPath("userData"), "settings.json");
@@ -741,8 +822,9 @@ function resolveRuntimeOverridePath({ app, projectRoot } = {}) {
   return path.join(root, "config", "settings.local.json");
 }
 
-function loadRuntimeSettings({ app, projectRoot, env = process.env } = {}) {
+function loadRuntimeSettings({ app, projectRoot, env = process.env, runtimeProfileAuthority } = {}) {
   const root = projectRoot || process.cwd();
+  const isolated = runtimeProfileAuthority?.mode === "isolated";
   const warnings = [];
   const errors = [];
   const sourceMap = {};
@@ -751,8 +833,11 @@ function loadRuntimeSettings({ app, projectRoot, env = process.env } = {}) {
   let merged = deepClone(baseDefaults);
   const baseConfigPath = path.join(root, "config", "settings.json");
   const localConfigPath = path.join(root, "config", "settings.local.json");
+  const profileSettingsPath = isolated ? runtimeProfileAuthority.paths.settingsOverridePath : null;
   const packagedSettingsPath =
-    app && typeof app.getPath === "function" ? path.join(app.getPath("userData"), "settings.json") : null;
+    !isolated && app && typeof app.getPath === "function"
+      ? path.join(app.getPath("userData"), "settings.json")
+      : null;
 
   const baseConfig = safeReadJson(baseConfigPath, warnings, errors);
   if (baseConfig) {
@@ -760,7 +845,19 @@ function loadRuntimeSettings({ app, projectRoot, env = process.env } = {}) {
     sourceMap.baseConfig = baseConfigPath;
   }
 
-  if (app?.isPackaged) {
+  if (isolated) {
+    const profileErrorCount = errors.length;
+    const profileConfig = safeReadJson(profileSettingsPath, warnings, errors);
+    if (errors.length > profileErrorCount) {
+      throw new RuntimeProfileError("profile_settings_invalid", {
+        path: profileSettingsPath,
+      });
+    }
+    if (profileConfig) {
+      merged = mergeObjects(merged, profileConfig);
+      sourceMap.profileConfig = profileSettingsPath;
+    }
+  } else if (app?.isPackaged) {
     if (packagedSettingsPath) {
       const packagedConfig = safeReadJson(packagedSettingsPath, warnings, errors);
       if (packagedConfig) {
@@ -776,13 +873,16 @@ function loadRuntimeSettings({ app, projectRoot, env = process.env } = {}) {
     }
   }
 
-  merged = applyEnvOverrides(merged, env, sourceMap);
-  const normalized = normalizeSettings(merged, {
+  const effectiveEnv = isolated ? buildIsolatedSettingsEnv(env) : env;
+  merged = applyEnvOverrides(merged, effectiveEnv, sourceMap);
+  merged = applyIsolatedProfileOverlay(merged, runtimeProfileAuthority, sourceMap);
+  let normalized = normalizeSettings(merged, {
     projectRoot: root,
-    env,
+    env: effectiveEnv,
     warnings,
     errors,
   });
+  normalized = applyIsolatedProfileOverlay(normalized, runtimeProfileAuthority, sourceMap);
 
   return {
     settings: normalized,
@@ -794,12 +894,15 @@ function loadRuntimeSettings({ app, projectRoot, env = process.env } = {}) {
       baseConfigPath,
       localConfigPath,
       packagedSettingsPath,
+      profileSettingsPath,
     },
   };
 }
 
-function persistRuntimeSettingsPatch({ app, projectRoot, patch } = {}) {
-  const overridePath = resolveRuntimeOverridePath({ app, projectRoot });
+function persistRuntimeSettingsPatch({ app, projectRoot, patch, runtimeProfileAuthority } = {}) {
+  assertRuntimeSettingsPatchAllowed(runtimeProfileAuthority, patch);
+  const overridePath = resolveRuntimeOverridePath({ app, projectRoot, runtimeProfileAuthority });
+  assertProfileTargetBeforeWrite(runtimeProfileAuthority, overridePath, "settings_write");
   const warnings = [];
   const errors = [];
   const existing = safeReadJson(overridePath, warnings, errors) || {};

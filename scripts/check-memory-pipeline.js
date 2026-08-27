@@ -8,6 +8,7 @@ const {
   OPENCLAW_WORKSPACE_FILES,
   createMemoryPipeline,
 } = require("../memory-pipeline");
+const { ISOLATION_ERROR_CODE } = require("../runtime-profile-policy");
 
 function assert(condition, message) {
   if (!condition) {
@@ -189,6 +190,31 @@ async function testOpenClawWorkspaceWarnAndBootstrap(rootDir) {
   );
 }
 
+async function testWriteBoundaryRefusesOutsideAdapterBeforeLayout(rootDir) {
+  const boundaryRoot = path.join(rootDir, "boundary-profile");
+  const outsideRoot = path.join(rootDir, "outside-live-root");
+  await fs.promises.mkdir(boundaryRoot, { recursive: true });
+  await fs.promises.mkdir(outsideRoot, { recursive: true });
+  const pipeline = createMemoryPipeline({
+    workspaceRoot: outsideRoot,
+    paths: { localWorkspaceRoot: outsideRoot },
+    adapterMode: MEMORY_ADAPTER_MODES.local,
+    openclawEnabled: false,
+    writeBoundaryRoot: boundaryRoot,
+  });
+  let error = null;
+  try {
+    await pipeline.start();
+  } catch (caught) {
+    error = caught;
+  }
+  assert(error?.code === ISOLATION_ERROR_CODE, "outside adapter should raise the isolation boundary error");
+  assert(
+    fs.existsSync(path.join(outsideRoot, "memory")) === false,
+    "outside adapter must be refused before layout mutation"
+  );
+}
+
 async function run() {
   const tempRoot = path.join(
     os.tmpdir(),
@@ -201,6 +227,7 @@ async function run() {
   await testLocalPipeline(tempRoot);
   await testObsidianFallback(tempRoot);
   await testOpenClawWorkspaceWarnAndBootstrap(tempRoot);
+  await testWriteBoundaryRefusesOutsideAdapterBeforeLayout(tempRoot);
   console.log("[memory-pipeline] checks passed");
 }
 

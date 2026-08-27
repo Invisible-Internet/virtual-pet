@@ -1,14 +1,26 @@
 # Deliverable 14b: Event-Driven Watch Behavior
 
-**Deliverable ID:** `14b-event-driven-watch-behavior`  
-**Status:** `implementing`  
-**Owner:** `Mic + Primea`  
-**Last Updated:** `2026-08-24`  
-**Depends On:** `14ab-active-window-avoidance`  
-**Blocks:** `14c-touch-and-gaze-reactions`
+**Deliverable ID:** `14b-event-driven-watch-behavior`
+**Status:** `blocked`
+**Owner:** `Mic + Primea`
+**Last Updated:** `2026-08-25`
+**Depends On:** `14ab-active-window-avoidance`
+**Blocks:** `none` (prior `14c` dependency superseded by the approved Steam-demo roadmap)
 
 ## Objective
 Promote playful window inspection into a deterministic media-aware watch system so the pet can watch active playback windows from a bottom-edge lane (back-turned screen-facing illusion), alternate watch-side behaviors, and roam less mechanically while preserving movement authority and guardrails.
+
+## Steam Demo Roadmap Disposition (`2026-08-25`)
+
+Mic approved the [`One Day With Her` Steam-demo roadmap](./00-steam-demo-roadmap.md). This deliverable is blocked from further broad iteration and receives exactly one isolated, timeboxed M0 close-or-park attempt:
+
+- reconcile the documented 12% -> 50% stand-chance contract with code/tests
+- update stale acceptance wording that names retired lanes
+- run one isolated operator field test
+- pass -> close and freeze
+- fail -> record the player-visible defect and park unless it is a crash, destructive behavior, or major ambient obstruction
+
+`14b` no longer blocks touch, food, Life, Mind, or Toybox work.
 
 ## In Scope
 - Event-driven watch trigger from existing local media session telemetry (`isPlaying`, `sourceAppLabel`, provider).
@@ -397,6 +409,7 @@ Locked decisions (operator, 2026-08-25):
   the second operator pass is the Acceptance Gate evidence.
 
 ## Iteration Log
+- `2026-08-25`: Product-roadmap pivot approved. Status `implementing` -> `blocked`; broad iteration stopped. One isolated M0 close-or-park attempt remains.
 - `2026-03-08`: Queued draft created to capture post-`14ab` playful watch behavior contract.
 - `2026-03-09`: Anchor policy aligned with `14ab` bottom-edge WatchMode contract (no side/top fallback anchors in first slice).
 - `2026-08-22`: Activated as current deliverable after green post-dormancy sanity run (all check lanes green; acceptance `28/28`); status `queued` -> `specifying`.
@@ -413,9 +426,10 @@ Locked decisions (operator, 2026-08-25):
 - `Spec Gate`: `passed` (`2026-08-24`; operator reviewed drafted deliverable as-is; second-review spec delta locked same day; third + fourth review deltas locked `2026-08-25`)
 - `Build Gate`: `passed` (`2026-08-25`; four slices implemented, checks green, demoable via media playback + `Status -> Behavior Runtime`)
 - `Acceptance Gate`: `pending` (fifth operator field-test pass: calm sit-dominant WatchMode + Bored beat trail in `pet-debug.log` + GetUp/SitDown transitions)
-- `Overall`: `implementing` (fourth iteration slice shipped; log reliability + Bored clip-availability fixes in; awaiting operator acceptance)
+- `Overall`: `blocked` (one bounded M0 close-or-park attempt; no further broad iteration)
 
 ## Change Log
+- `2026-08-25`: Approved Steam-demo roadmap superseded the prior execution order; `14b` blocked for one M0 close-or-park attempt and no longer blocks `14c` or future demo milestones.
 - `2026-03-08`: File created from post-`14ab` handoff planning.
 - `2026-03-09`: Replaced lower-right-first anchor language with bottom-edge-only watch anchor contract.
 - `2026-08-22`: Activated as current deliverable; status -> `specifying` (tracker + AGENTS.md synced).

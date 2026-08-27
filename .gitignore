@@ -25,6 +25,9 @@ Thumbs.db
 .vscode/
 .idea/
 
+# Local Hermes working plans (canonical artifacts live under docs/plan/)
+.hermes/
+
 # Misc
 *.swp
 virtual-pet.code-workspace
