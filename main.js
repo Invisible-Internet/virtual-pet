@@ -10865,37 +10865,41 @@ async function pollLocalMediaState(options = {}) {
       }
     }
 
-    const holdMediaWatchOnFocusedWindow =
-      mediaStopStable && shouldHoldMediaWatchInspectByFocus(roamState.inspectAnchor);
-
-    if (
-      localMediaPendingStopFromPlaying &&
-      mediaStopStable &&
-      !holdMediaWatchOnFocusedWindow &&
-      (
-        isMusicStateId(latestStateSnapshot?.currentState) ||
-        (
-          latestStateSnapshot?.currentState === "WatchMode" &&
-          latestStateSnapshot?.reason === "media_playing_video_watch_mode"
-        ) ||
-        (
-          latestStateSnapshot?.currentState === "Bored" &&
-          latestStateSnapshot?.reason === "media_watch_bored"
+    const activeMediaState = isMusicStateId(latestStateSnapshot?.currentState)
+      ? "music"
+      : (
+          (
+            latestStateSnapshot?.currentState === "WatchMode" &&
+            latestStateSnapshot?.reason === "media_playing_video_watch_mode"
+          ) ||
+          (
+            latestStateSnapshot?.currentState === "Bored" &&
+            latestStateSnapshot?.reason === "media_watch_bored"
+          )
         )
-      ) &&
-      stateRuntime
-    ) {
+        ? "watch"
+        : "none";
+    const mediaStopAction = WATCH_BEHAVIOR_POLICY.resolveStableMediaStopAction({
+      mediaStopStable,
+      pendingStopFromPlaying: localMediaPendingStopFromPlaying,
+      activeMediaState,
+      hasMediaWatchAnchor: isMediaWatchInspectAnchor(roamState.inspectAnchor),
+      focusHeld: shouldHoldMediaWatchInspectByFocus(roamState.inspectAnchor),
+    });
+
+    if (mediaStopAction.shouldFinishWatchSession) {
+      finishWindowInspectDwell(mediaStopAction.reason);
+    } else if (mediaStopAction.shouldExitMediaState && stateRuntime) {
       stateRuntime.activateState("Idle", {
         source: "system",
-        reason: "local_media_stopped",
+        reason: mediaStopAction.reason,
         trigger: "local-media",
       });
-      localMediaPendingStopFromPlaying = false;
     }
 
     if (snapshot.isPlaying) {
       void runBackgroundSpotifyEnrichment(snapshot, `local-media-${trigger}`);
-    } else if (mediaStopStable && !holdMediaWatchOnFocusedWindow) {
+    } else if (mediaStopAction.shouldResetContinuity) {
       localMediaLastPlayingAtMs = 0;
       localMediaStoppedSinceMs = 0;
       localMediaPendingStopFromPlaying = false;

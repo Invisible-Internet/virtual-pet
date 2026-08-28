@@ -193,7 +193,8 @@ function buildStartupLanePolicy(authority) {
     pairing: !isolated,
     spotify: !isolated,
     freshRss: !isolated,
-    localMedia: !isolated,
+    // GSMTC is a local read-only sensor; isolated write/provider authority stays closed.
+    localMedia: true,
     bootstrap: !isolated,
     reflectionScheduler: true,
   });

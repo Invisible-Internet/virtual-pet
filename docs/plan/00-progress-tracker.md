@@ -4,6 +4,7 @@ Related:
 - Product Vision: [`00-product-vision.md`](./00-product-vision.md)
 - Steam Demo Roadmap: [`00-steam-demo-roadmap.md`](./00-steam-demo-roadmap.md)
 - Workflow: [`00-development-workflow.md`](./00-development-workflow.md)
+- Media Companionship Design: [`00-media-companionship-design.md`](./00-media-companionship-design.md) (`draft for owner review`)
 - Roadmap: [`00-master-roadmap.md`](./00-master-roadmap.md)
 - Decisions: [`09-decisions-log.md`](./09-decisions-log.md)
 - Template: [`templates/deliverable-template.md`](./templates/deliverable-template.md)
@@ -36,16 +37,25 @@ Historical v1 deliverables keep their original wording and remain archived histo
 
 ## Current Deliverable
 - Current Deliverable: `steam-demo-m0-truth-before-production`
-- Workflow State: `specifying`
-- Current Status: `specifying` (M0A accepted; M0B/M0C pending)
-- Last Completed Deliverable: `14ab-active-window-avoidance`
-- Prior Active Deliverable: `14b-event-driven-watch-behavior` (`blocked`; one M0 close-or-park attempt remains)
-- Next Detailed Target: M0B Gear-1 close-or-park contract when Mic explicitly continues
-- Next Queued Target: `none`
+- Workflow State: `implementing`
+- Current Status: `implementing` (M0C admitted; execution not started)
+- Last Completed Deliverable: `steam-demo-m0b2-isolated-local-media-sensing`
+- Active M0 Sub-item: `steam-demo-m0c-offline-brain-comparison` (`implementing`; Gear 1)
+- Next Detailed Target: pinned llama.cpp build + two exact model downloads + blind A/B harness
+- Next Queued Target: `none` (M1 blocked until M0C verdict)
 - Current Gate State:
   - `M0A Spec Gate`: `passed`
   - `M0A Build Gate`: `passed_by_owner_override`
   - `M0A Acceptance Gate`: `accepted`
+  - `M0B Spec Gate`: `passed`
+  - `M0B Build Gate`: `passed`
+  - `M0B Acceptance Gate`: `parked`
+  - `M0B2 Spec Gate`: `passed`
+  - `M0B2 Build Gate`: `passed_by_owner_exception`
+  - `M0B2 Acceptance Gate`: `accepted`
+  - `M0C Spec Gate`: `passed`
+  - `M0C Build Gate`: `not_started`
+  - `M0C Acceptance Gate`: `not_started`
   - `M0 umbrella Spec Gate`: `in_progress`
 
 ## Approved Steam Demo Roadmap
@@ -70,17 +80,95 @@ The former families 11-15 order remains in [`11-15-post-v1-roadmap-rough-in.md`]
 6. Pass `Spec Gate` before implementation begins.
 
 ## Next 3 Actions
-1. Stop; do not auto-start M0B.
-2. On Mic's next explicit continue, prepare M0B's Gear-1 close-or-park Owner Value Contract.
-3. Keep M0A's two UX and two launcher assertion debts visible without reopening accepted M0A.
+1. Build pinned llama.cpp v0.3.0 with CUDA 12.8 under the fixed external tool root.
+2. Download/hash the two primary GGUFs inside the 8 GiB cap.
+3. Build/run the disposable blind comparison and stop for Mic; no M1 integration.
 
 ## Blockers
 - M0 umbrella Spec Gate is in progress; M0A Spec Gate has passed.
 - M0A has no open gate; it is accepted with explicit nonblocking debt.
 - Nonblocking debt: literal missing-PID fixture and exact expected-root assertion.
-- M0B/M0C remain separately gated; neither was started by the M0A acceptance ruling.
+- M0B is terminally parked: default isolated launch disables local media sensing, so its owner trial could not enter media watch.
+- M0B2 is the separately admitted bounded fix; it cannot reopen 14b tuning or external provider authority.
+- M0C Spec Gate is passed and the bounded run is admitted; tool/model download, build, and spike execution have not started. M1 remains blocked until the verdict.
 
 ## Last Session Summary
+- `2026-08-27` media design lock + M0C admission:
+  - Mic locked Routine -> Activity -> Phase -> Behavior -> Animation and kept FSM State internal;
+  - Bored is a shared pressure-relief Phase with activity-specific Behaviors; weak classification remains unknown;
+  - existing-or-temporary boombox and reversible temporary headphones are locked;
+  - ADR-0025 recorded; M0C exact two-model Gear-1 contract passed Spec Gate;
+  - no model/tool download or spike code started.
+- `2026-08-27` M0B2 final acceptance:
+  - Mic gave `GO M0B2`; YouTube pause and play work;
+  - isolated trail: 3 session starts, 2 `session_end local_media_stopped`, matching Idle exits, and fresh resume sessions;
+  - app exited cleanly;
+  - Spec/Build/Acceptance terminal accepted; broader media design remains separate.
+- `2026-08-27` M0B2 owner-exception source freeze:
+  - exact RED witnessed for missing stable-stop policy;
+  - GREEN covers lost Playing edge + interrupted state, nominal watch, music exit, same-media continuity, and transient jitter;
+  - full checks and acceptance `30/30` passed; canonical hashes unchanged;
+  - no further reviewer used; Build Gate passed by owner exception; retest pending.
+- `2026-08-27` M0B2 owner exception:
+  - Mic authorized one exact P1 fix directly with full tests and no further reviewer;
+  - stable stop must finish an active media-watch anchor even if pending/current-state evidence was lost;
+  - broader media design remains non-authorized;
+  - any exception failure returns immediately to Mic.
+- `2026-08-27` M0B2 terminal correction review:
+  - verdict `STOP_FOR_MIC`; one P1 lost-playing-edge gap;
+  - a degraded probe can erase `pendingStopFromPlaying`, so stable paused polls may reset continuity without clearing an active watch anchor;
+  - correction `1 / 1` and initial + re-review slots are exhausted;
+  - incomplete correction removed; targeted checks green; last accepted sensor-restoration source preserved.
+- `2026-08-27` M0B2 correction re-review dispatch:
+  - exact three-file correction target verified against HEAD and disk;
+  - focused re-review is running; total reviews 2 (initial + correction re-review);
+  - correction `1 / 1` is consumed and no further automatic budget remains.
+- `2026-08-27` M0B2 correction source freeze:
+  - RED: stable stop policy missing;
+  - GREEN: stable stop releases focused watch, exits music state, resets continuity, preserves transient debounce;
+  - main wiring finishes the watch session/anchor with `local_media_stopped` and permits same-media resume;
+  - full checks and acceptance `30/30` passed; canonical hashes unchanged; focused re-review next.
+- `2026-08-27` media-companionship design sync:
+  - new canonical draft defines signal -> classification -> Activity -> Session -> State -> Phase -> Beat -> Posture -> Clip -> Target/Prop/Wearable;
+  - Watching draft captures notice, long sit/lie beats, Bored pressure relief, cooldown, and stop/focus recovery;
+  - Listening draft becomes persistent with dance/foot-tap/head-bob/sway/rest beats rather than one-shot MusicDance/MusicChill;
+  - Plex/VLC detection/classification and boombox/headphones semantics are separated from M0B2 correction and remain owner-gated.
+- `2026-08-27` M0B2 owner mismatch:
+  - YouTube watch entry passed and Status showed the perched behavior;
+  - pause left the visual/session anchored despite Watch Behavior `none`; resume did not re-enter until focus loss;
+  - VLC was unrecognized, Plex routed to music/speaker, and Spotify music behavior was momentary;
+  - runtime trail: 44 `media_playing`, 0 `local_media_stopped`, session ended by `media_watch_focus_released`;
+  - correction `1 / 1` limited to pause/resume; broader media model goes to canonical design.
+- `2026-08-27` M0B2 post-review GUI smoke:
+  - corrected isolated app launched under one generated profile;
+  - renderer and sensors became healthy; OpenClaw/Spotify/FreshRSS integrations remained disabled;
+  - observed memory/log writes stayed profile-contained;
+  - app left running for Mic's playback trial.
+- `2026-08-27` M0B2 focused review:
+  - verdict `ACCEPT`, 0 P0/P1/P2, no repository edits;
+  - reviewer independently confirmed prohibited lanes, credentials, path locks, and fail-closed writes remain intact;
+  - Primea verified HEAD and target diff unchanged after review;
+  - Build Gate passed; owner playback entry/pause/resume trial pending.
+- `2026-08-27` M0B2 source freeze:
+  - startup-policy and settings tests each witnessed the exact RED before minimal GREEN changes;
+  - isolated local GSMTC is enabled while OpenClaw/pairing/Spotify/FreshRSS/bootstrap remain disabled;
+  - `npm run check` and acceptance `30/30` passed; canonical acceptance hashes unchanged;
+  - sanitized GSMTC probe returned `ok=true`, `error=null`; focused review dispatch `1 / 1` running.
+- `2026-08-27` M0B2 re-scope admission:
+  - Mic chose `Re-scope first - admit a new bounded isolated-media fix`;
+  - Gear 2 permits direct RED/GREEN implementation plus one fresh focused source-freeze reviewer;
+  - exact surface is startup lane policy, isolated settings overlay, two deterministic checks, and status docs;
+  - prohibited result is any external provider/credential lane or out-of-profile write becoming reachable.
+- `2026-08-27` M0B owner disposition:
+  - Mic reported that the pet no longer notices Spotify or YouTube and continues Roam;
+  - screenshot shows focused playback with `Watch Behavior: none`;
+  - preserved isolated log has 856 state lines, zero `[pet-watch]` events, zero `media_playing` reasons, and only generic six-second foreground inspect visits;
+  - source/tests confirm checkpoint `637a00e` intentionally disables `localMedia` and `sensors.media.enabled` in isolated mode;
+  - result: `PARK`, no repair attempted, M0C remains pending separate GO.
+- `2026-08-27` checkpoint + M0B admission:
+  - roadmap/M0A committed at `637a00e`; worktree was clean before M0B;
+  - Mic chose M0B before M0C;
+  - Gear-1 contract allows one ramp/test/docs correction and one close-or-park trial, zero dispatches.
 - `2026-08-27` M0A final acceptance:
   - Mic ruled `GO M0A with both UX defects logged as nonblocking debt`;
   - Spec, Build, and Acceptance gates terminal;

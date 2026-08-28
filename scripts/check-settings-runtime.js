@@ -494,6 +494,9 @@ async function testIsolatedProfileOverridesEveryLiveLayerWithoutReadingCredentia
   assert(loaded.settings.openclaw.enabled === false, "isolated OpenClaw should be disabled");
   assert(loaded.settings.openclaw.authToken === null, "isolated auth token should be absent");
   assert(loaded.settings.openclaw.petCommandSharedSecret === null, "isolated command secret should be absent");
+  assert(loaded.settings.sensors.media.enabled === true, "isolated local media sensor should remain enabled");
+  assert(loaded.settings.integrations.spotify.enabled === false, "isolated Spotify provider should stay disabled");
+  assert(loaded.settings.integrations.freshRss.enabled === false, "isolated FreshRSS provider should stay disabled");
   assert(
     loaded.settings.paths.localWorkspaceRoot === authority.paths.localWorkspaceRoot &&
       loaded.settings.paths.openClawWorkspaceRoot === authority.paths.openClawWorkspaceRoot &&
@@ -504,6 +507,10 @@ async function testIsolatedProfileOverridesEveryLiveLayerWithoutReadingCredentia
   assert(loaded.settings.ui.characterHitboxScalePercent === 117, "safe UI env override should load");
   assert(!loaded.sourceMap.localConfig, "project local config must not be active in isolated mode");
   assert(loaded.sourceMap.runtimeProfile === "isolated", "profile source marker should be visible");
+  assert(
+    loaded.sourceMap["sensors.media.enabled"] !== "profile",
+    "isolated profile overlay must not suppress the ordinary local-media setting"
+  );
 
   const persisted = persistRuntimeSettingsPatch({
     projectRoot: root,

@@ -131,7 +131,8 @@ function testChildEnvironmentAndLanePolicy() {
 
   const policy = buildStartupLanePolicy({ mode: "isolated" });
   assert(policy.reflectionScheduler === true, "local suppressed reflection should remain testable");
-  for (const key of ["openclaw", "pairing", "spotify", "freshRss", "localMedia", "bootstrap"]) {
+  assert(policy.localMedia === true, "read-only local media must remain enabled in isolated mode");
+  for (const key of ["openclaw", "pairing", "spotify", "freshRss", "bootstrap"]) {
     assert(policy[key] === false, `${key} must be disabled in isolated mode`);
   }
 }

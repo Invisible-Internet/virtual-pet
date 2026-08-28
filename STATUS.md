@@ -7,17 +7,26 @@
 
 ## Current Deliverable
 - `steam-demo-m0-truth-before-production`
-- Workflow State: `specifying` (M0A accepted; M0B/M0C pending separate admission)
+- Workflow State: `implementing` (M0C Offline Brain comparison admitted)
 - Product Authority: `docs/plan/00-product-vision.md`
 - Steam Demo Roadmap: `docs/plan/00-steam-demo-roadmap.md`
-- Last Completed Deliverable: `14ab-active-window-avoidance` (closed 2026-03-09)
-- Prior Active Deliverable: `14b-event-driven-watch-behavior` (`blocked`; one M0 close-or-park attempt remains)
+- Last Completed Deliverable: `steam-demo-m0b2-isolated-local-media-sensing` (accepted 2026-08-27)
+- Active M0 Sub-item: `steam-demo-m0c-offline-brain-comparison` (`implementing`; execution not started)
 
 ## Gate Status (`steam-demo-m0-truth-before-production`)
 - `M0A Spec Gate`: `passed` (`2026-08-26`; plan v2 exact surface)
-- `M0 umbrella Spec Gate`: `in_progress` (M0B/M0C remain)
+- `M0 umbrella Spec Gate`: `in_progress` (M0C remains)
 - `M0A Build Gate`: `passed_by_owner_override` (`2026-08-26`; 0 P0/P1; test-only P2 logged)
 - `M0A Acceptance Gate`: `accepted` (`2026-08-27`; GO with UX debt)
+- `M0B Spec Gate`: `passed` (`2026-08-27`; zero dispatches, one field test)
+- `M0B Build Gate`: `passed` (`2026-08-27`; exact ramp + full regression)
+- `M0B Acceptance Gate`: `parked` (`2026-08-27`; terminal owner disposition)
+- `M0B2 Spec Gate`: `passed` (`2026-08-27`; owner re-scope, Gear 2)
+- `M0B2 Build Gate`: `passed_by_owner_exception` (`2026-08-27`; full proof green)
+- `M0B2 Acceptance Gate`: `accepted` (`2026-08-27`; `GO M0B2`)
+- `M0C Spec Gate`: `passed` (`2026-08-27`; bounded two-model comparison)
+- `M0C Build Gate`: `not_started`
+- `M0C Acceptance Gate`: `not_started`
 - Mic re-scoped the now-settled M0A boundary to Gear 2: Primea direct build plus one fresh final focused review. Product edits are authorized only on plan v2's exact surface. M0B/M0C remain Gear-1 direct work.
 
 ## Approved Product Direction (`2026-08-25`)
@@ -32,7 +41,7 @@
 The Steam demo container is **One Day With Her**. Normal play follows real local time; deterministic accelerated preview/test mode proves the full day.
 
 ## Current Build Outcome
-**M0A accepted** — Mic gave `GO with UX debt` after the real sentinel-backed trial proved exact isolated paths, clean exit, zero residue, contained reflections, unchanged live sentinel, and unchanged canonical evidence. The missing reflection action and contradictory locked control faces remain explicit nonblocking debt.
+**Media design locked; M0C admitted** — ADR-0025 now fixes `Routine -> Activity -> Phase -> Behavior -> Animation`, Bored as shared pressure-relief Phase, unknown-media suppression, persistent Watching/Listening direction, existing-or-temporary boombox, and reversible temporary headphones. M0C is a Gear-1 two-model standalone spike with exact 3.492 GiB model payload, 8 GiB cap, pinned hashes/tool commit, blind owner UI, and no production integration. No download or spike code has started.
 
 ## Workflow Reset Value Receipt
 
@@ -107,19 +116,35 @@ The Steam demo container is **One Day With Her**. Normal play follows real local
 | Recommendation | `GO accepted`; M0A terminal, do not reopen for retained debt |
 
 ## Next 3 Actions
-1. Stop here; do not auto-start M0B.
-2. When Mic says continue, prepare M0B's separate Gear-1 close-or-park Owner Value Contract.
-3. Preserve M0A's two UX and two test assertions as debt without reopening the accepted isolation milestone.
+1. Build pinned `llama.cpp v0.3.0` from source with installed CUDA 12.8 under `L:\AI_Models\VirtualPet\M0C`.
+2. Download/hash the exact Qwen3-1.7B Q8_0 and SmolLM3-3B Q4_K_M GGUFs within the 8 GiB cap.
+3. Build the disposable blind A/B harness, run measurements, and stop for Mic's comparison; no M1 integration.
 
 ## Open Items / Deferred
 - M0A UX debt: expose/discover `Run Reflection Now`; render locked integration controls with their actual disabled value instead of a contradictory Enabled face.
 - Nonblocking M0A test debt: literal absent-PID fixture and exact `profileRoot === getExpectedProfileRoot(profileId)` assertion.
-- `14b` is blocked from further broad iteration; only its one M0 close-or-park attempt is admitted.
+- `14b` remains parked as a terminal process disposition; M0B2 is the separately admitted launch-boundary repair and may not retune 14b behavior.
+- Approved [`Media Companionship Design`](docs/plan/00-media-companionship-design.md): hierarchy and lifecycle are locked; classification, Activity runtime, Watching/Listening feel, boombox, and headphones still require separate implementation contracts.
 - The prior families 11-15 execution order is historical/technical backlog, not current roadmap authority.
 - Public mods, code plugins, multiple companions, full dictation, broad assistant integrations, mouse tag, and 16-direction expansion are deferred by the approved roadmap.
 - Cozy Home and Assistant Workday remain named future content packs after Core Day + Pool Day prove Content Pack v1.
 
 ## Changelog
+- `2026-08-27`: Mic locked the Media Companionship Design; ADR-0025 recorded. M0C admitted with exact host/tool/model/hash/storage/measurement/owner-test contract. No downloads or spike code started.
+- `2026-08-27`: Mic gave `GO M0B2`. Isolated trail corroborated YouTube watch entry, two `local_media_stopped` exits, Idle recovery, and fresh resume sessions. M0B2 accepted.
+- `2026-08-27`: Exact M0B2 owner-exception fix passed RED/GREEN, full checks, acceptance `30/30`, and unchanged canonical hashes. No reviewer dispatched; owner retest pending.
+- `2026-08-27`: Mic authorized one exact M0B2 P1 exception: direct lost-playing-edge fix, full tests, no further reviewer. Broad media design remains owner-gated.
+- `2026-08-27`: M0B2 correction re-review returned `STOP_FOR_MIC` with one P1 lost-playing-edge gap. Correction/review budget exhausted; incomplete correction removed; last accepted runnable source preserved.
+- `2026-08-27`: M0B2 focused correction re-review dispatched against the exact three-file stop/resume delta; total Gear-2 review dispatches now 2 (initial + correction re-review), with no further budget.
+- `2026-08-27`: M0B2 stable stop/resume correction source frozen. Exact RED witnessed; targeted/full checks and acceptance `30/30` green; canonical hashes unchanged; focused re-review next.
+- `2026-08-27`: Added and roadmap-synced the draft Media Companionship Design. Canonical terms and proposed Watching/Listening/Bored/boombox/headphones contracts now live on disk for owner discussion instead of chat only.
+- `2026-08-27`: M0B2 owner trial mismatch recorded. YouTube entry passed; pause/resume failed until focus loss because stable stop cleanup was focus-gated. Correction `1 / 1` admitted only for stop/resume; broader media ideas moved to canonical design work.
+- `2026-08-27`: Post-review real `npm start` smoke launched the corrected isolated build: renderer/sensors healthy, external integrations disabled, observed writes profile-contained. App left running for Mic's playback trial.
+- `2026-08-27`: M0B2 focused review returned `ACCEPT` with 0 P0/P1/P2 and no repository edits. Source freeze verified unchanged; Build Gate passed; owner playback trial pending.
+- `2026-08-27`: M0B2 strict TDD build source frozen. Local-media startup/settings suppression removed only for the local GSMTC lane; targeted and full checks + acceptance `30/30` green; canonical hashes unchanged; review dispatch `1 / 1` running.
+- `2026-08-27`: Mic selected `Re-scope first` after M0B parking. New Gear-2 M0B2 scope admits only isolated local-media startup/settings restoration, one focused review, and one owner entry/pause/resume trial before M0C.
+- `2026-08-27`: Mic's M0B owner trial returned `PARK`: focused YouTube playback remained `Watch Behavior: none` and the pet continued Roam. The isolated log contained no media-watch events; source/tests confirm isolated mode disables local media sensing. No repair attempted; 14b terminally parked.
+- `2026-08-27`: Clean checkpoint commit `637a00e` recorded the roadmap + accepted M0A. Mic selected M0B close-or-park before M0C; Gear-1 contract passed with zero dispatches and one field test.
 - `2026-08-27`: Mic gave final `GO M0A with both UX defects logged as nonblocking debt`. M0A Spec/Build/Acceptance gates are terminal; M0B/M0C remain separately gated and were not started.
 - `2026-08-27`: Mic ran the sentinel-backed isolated app card. Core isolation passed: exact root, clean exit, zero residue, contained automatic reflections, sentinel unchanged, canonical evidence unchanged. Two UX defects remain: missing reflection action and contradictory locked integration dropdown labels. Owner ruling pending.
 - `2026-08-26`: Mic proportionally overrode the evidence-only terminal `NO-GO`: M0A Build Gate passed with 0 P0/P1; two launcher assertion upgrades logged as nonblocking debt. Sentinel-backed Mic acceptance card is next.

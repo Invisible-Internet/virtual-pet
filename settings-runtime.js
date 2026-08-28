@@ -189,9 +189,6 @@ function applyIsolatedProfileOverlay(settings, runtimeProfileAuthority, sourceMa
     spotify: { enabled: false, available: false, backgroundEnrichmentEnabled: false },
     freshRss: { enabled: false, available: false, backgroundEnrichmentEnabled: false },
   });
-  next.sensors = mergeObjects(next.sensors || {}, {
-    media: { enabled: false },
-  });
   if (sourceMap) {
     sourceMap.runtimeProfile = "isolated";
     for (const key of [
@@ -206,7 +203,6 @@ function applyIsolatedProfileOverlay(settings, runtimeProfileAuthority, sourceMa
       "paths.obsidianVaultRoot",
       "integrations.spotify.enabled",
       "integrations.freshRss.enabled",
-      "sensors.media.enabled",
     ]) {
       sourceMap[key] = "profile";
     }

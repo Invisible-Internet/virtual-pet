@@ -87,7 +87,7 @@ const WATCH_LANE_CADENCE = Object.freeze({
 // Age model for the standing-up chance (slice 4, operator idea): a low
 // baseline that RISES the longer the pet has been watching.
 const WATCH_STAND_BASE_WEIGHT = 0.12;
-const WATCH_STAND_RAMP_WEIGHT = 0.38;
+const WATCH_STAND_RAMP_WEIGHT = 0.38; // increment: 0.12 base + 0.38 ramp = 0.50 ceiling
 const WATCH_STAND_RAMP_MS = 480000;
 // The walk nudge stays a minor garnish, never the dominant behavior.
 const WATCH_WALK_WEIGHT = 0.18;
@@ -296,6 +296,31 @@ function resolveWatchTarget({
   };
 }
 
+// A stable playback stop owns any active media-watch anchor. Foreground focus,
+// an intervening degraded probe, or an interrupted FSM state may hide the last
+// Playing edge, but none may leave a confirmed-stopped watch session anchored.
+function resolveStableMediaStopAction({
+  mediaStopStable = false,
+  pendingStopFromPlaying = false,
+  activeMediaState = "none",
+  hasMediaWatchAnchor = false,
+  focusHeld = false,
+} = {}) {
+  const stable = Boolean(mediaStopStable);
+  const pending = Boolean(pendingStopFromPlaying);
+  const mediaState = activeMediaState === "watch" || activeMediaState === "music"
+    ? activeMediaState
+    : "none";
+  const shouldFinishWatchSession = stable && Boolean(hasMediaWatchAnchor);
+  return {
+    shouldFinishWatchSession,
+    shouldExitMediaState: stable && pending && mediaState !== "none" && !shouldFinishWatchSession,
+    shouldResetContinuity: stable,
+    focusHeld: Boolean(focusHeld),
+    reason: stable ? "local_media_stopped" : "media_stop_pending",
+  };
+}
+
 // Slice-4 state machine, per posture. No per-anchor geometry gates: the
 // calm watch session stays in place (walk nudges are the only motion, and
 // they use the same bounded patrol geometry as before).
@@ -319,7 +344,7 @@ function selectLoops(loopsMin, loopsMax, unit) {
 function standChanceForAge(sessionAgeMs = 0) {
   const age = Math.max(0, toSafeNumber(sessionAgeMs));
   const ramp = Math.min(1, age / WATCH_STAND_RAMP_MS);
-  return WATCH_STAND_BASE_WEIGHT + (WATCH_STAND_RAMP_WEIGHT - WATCH_STAND_BASE_WEIGHT) * ramp;
+  return Math.min(1, WATCH_STAND_BASE_WEIGHT + WATCH_STAND_RAMP_WEIGHT * ramp);
 }
 
 // Deterministic posture lane selection (slice 4). The pet alternates
@@ -557,6 +582,7 @@ module.exports = {
   selectLoops,
   buildWatchBehaviorPolicyState,
   resolveWatchTarget,
+  resolveStableMediaStopAction,
   isLaneEligible,
   pickNextWatchLane,
   resolveWatchPatrolMove,

@@ -8,6 +8,8 @@
 >
 > **Source ledger:** [`artifacts/00-one-day-with-her-sources.json`](./artifacts/00-one-day-with-her-sources.json)
 >
+> **Approved media design:** [`00-media-companionship-design.md`](./00-media-companionship-design.md) — locked Routine/Activity/Phase/Behavior/Animation hierarchy and Watching/Listening/Bored/item contracts; each implementation slice remains separately gated.
+>
 > **Execution:** Roadmap direction is authorized; production implementation is not. Each milestone still requires a passed Spec Gate and uses the proportional delivery gear selected by project authority. Status updates belong in repo-root `STATUS.md`, never `AGENTS.md`.
 
 **Goal:** Produce a coherent, testable Steam demo of a living AI desktop companion: one authored heroine with an autonomous real-time daily life, expressive physical interaction, text and voice conversation, optional agent embodiment, and an internal content-pack system demonstrated by a Pool Day showcase.
@@ -304,6 +306,7 @@ Make one authored heroine visibly live a complete self-sufficient day before lay
   - wind-down
   - sleep
 - Flexible activity pool may initially reuse reading, music, watching, sitting, pacing, and resting behavior.
+- Watching and Listening follow the approved [`Media Companionship Design`](./00-media-companionship-design.md); exact asset lists, weights, timing, and implementation slices remain separately owner-gated.
 - Meals may share one routine system with different time/context variants rather than three separate engines.
 
 ## Behavior rules
@@ -490,6 +493,7 @@ Make all demo loops coexist as one experience rather than a menu of technical pr
 - touch/pickup interaction
 - food offer/drop interaction
 - media/music-aware reaction
+- the approved portion of the [`Media Companionship Design`](./00-media-companionship-design.md), including explicit activity exit/recovery
 - wind-down and sleep
 
 ## Integration rules

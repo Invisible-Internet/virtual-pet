@@ -38,6 +38,7 @@ const {
   pickBoredLane,
   resolveBoredGlanceMove,
   resolveBoredLaneVisual,
+  resolveStableMediaStopAction,
 } = require("../watch-behavior-policy");
 
 function assert(condition, message) {
@@ -154,13 +155,67 @@ function testWatchTargetResolution() {
   assert(!noMedia.active, "missing media telemetry should not activate watch target");
 }
 
+function testStableMediaStopAction() {
+  assert(
+    typeof resolveStableMediaStopAction === "function",
+    "stable media stop policy should exist"
+  );
+
+  const lostPlayingEdge = resolveStableMediaStopAction({
+    mediaStopStable: true,
+    pendingStopFromPlaying: false,
+    activeMediaState: "none",
+    hasMediaWatchAnchor: true,
+    focusHeld: true,
+  });
+  assert(
+    lostPlayingEdge.shouldFinishWatchSession,
+    "stable stop must release an active watch anchor after a lost Playing edge"
+  );
+  assert(!lostPlayingEdge.shouldExitMediaState, "watch-session cleanup should own its state exit");
+  assert(lostPlayingEdge.shouldResetContinuity, "lost-edge cleanup must permit same-media resume");
+  assertEqual(lostPlayingEdge.reason, "local_media_stopped", "stable stop should carry the explicit exit reason");
+
+  const nominalWatchStop = resolveStableMediaStopAction({
+    mediaStopStable: true,
+    pendingStopFromPlaying: true,
+    activeMediaState: "watch",
+    hasMediaWatchAnchor: true,
+    focusHeld: true,
+  });
+  assert(nominalWatchStop.shouldFinishWatchSession, "nominal stable stop should release watch");
+  assert(nominalWatchStop.shouldResetContinuity, "nominal stop should reset continuity");
+
+  const focusedMusicStop = resolveStableMediaStopAction({
+    mediaStopStable: true,
+    pendingStopFromPlaying: true,
+    activeMediaState: "music",
+    hasMediaWatchAnchor: false,
+    focusHeld: true,
+  });
+  assert(!focusedMusicStop.shouldFinishWatchSession, "music stop should not finish a watch session");
+  assert(focusedMusicStop.shouldExitMediaState, "stable music stop should exit the active music state");
+  assert(focusedMusicStop.shouldResetContinuity, "music stop should also permit same-media resume");
+
+  const transientPause = resolveStableMediaStopAction({
+    mediaStopStable: false,
+    pendingStopFromPlaying: true,
+    activeMediaState: "watch",
+    hasMediaWatchAnchor: true,
+    focusHeld: true,
+  });
+  assert(!transientPause.shouldFinishWatchSession, "transient pause jitter must not release watch early");
+  assert(!transientPause.shouldExitMediaState, "transient pause jitter must not exit state");
+  assert(!transientPause.shouldResetContinuity, "transient pause jitter must not reset continuity");
+}
+
 // The calm state machine: sit-dominant, standing chance rising with
 // session age, posture continuity, deterministic draws, loop-aligned dwell.
 function testStandChanceRamp() {
   assertEqual(
     Math.round(standChanceForAge(0) * 100) / 100,
-    Math.round(WATCH_STAND_BASE_WEIGHT * 100) / 100,
-    "stand chance at session start should be the low baseline"
+    0.12,
+    "stand chance at session start should be exactly 12%"
   );
   assert(
     standChanceForAge(0) >= 0.05 && standChanceForAge(0) <= 0.2,
@@ -170,9 +225,10 @@ function testStandChanceRamp() {
   const full = standChanceForAge(WATCH_STAND_RAMP_MS);
   assert(mid > WATCH_STAND_BASE_WEIGHT, "stand chance should rise with session age");
   assert(mid < full, "stand chance should still be rising at half the ramp window");
-  assert(
-    full >= WATCH_STAND_RAMP_WEIGHT - 0.0001,
-    "stand chance should saturate at the ramp weight after the ramp window"
+  assertEqual(
+    Math.round(full * 100) / 100,
+    0.5,
+    "stand chance should saturate at exactly 50% after the ramp window"
   );
   assertEqual(standChanceForAge(WATCH_STAND_RAMP_MS * 10), full, "stand chance should stay saturated past the ramp window");
   assert(WATCH_WALK_WEIGHT < 0.3, "walk nudge weight must stay a minor garnish");
@@ -410,6 +466,7 @@ function run() {
   testLoopCadenceProfiles();
   testLaneCatalogIntegrity();
   testWatchTargetResolution();
+  testStableMediaStopAction();
   testStandChanceRamp();
   testPostureStateMachine();
   testLaneEligibility();

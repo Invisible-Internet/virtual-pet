@@ -1,9 +1,9 @@
 # Deliverable 14b: Event-Driven Watch Behavior
 
 **Deliverable ID:** `14b-event-driven-watch-behavior`
-**Status:** `blocked`
+**Status:** `blocked` (`parked` after the M0B owner trial)
 **Owner:** `Mic + Primea`
-**Last Updated:** `2026-08-25`
+**Last Updated:** `2026-08-27`
 **Depends On:** `14ab-active-window-avoidance`
 **Blocks:** `none` (prior `14c` dependency superseded by the approved Steam-demo roadmap)
 
@@ -22,6 +22,18 @@ Mic approved the [`One Day With Her` Steam-demo roadmap](./00-steam-demo-roadmap
 
 `14b` no longer blocks touch, food, Life, Mind, or Toybox work.
 
+## M0B Owner Value Contract (`2026-08-27`)
+
+- Player-visible outcome or risk retired: calm media-watch behavior is either accepted/frozen or parked with one exact visible mismatch; the written 12% -> 50% stand ramp becomes true in code/tests.
+- Where Mic will see/play/inspect it: default isolated `npm start`, focused video playback, pet posture/animation, and tray Status -> Behavior Runtime.
+- Consequence tier and prohibited result: recoverable player-facing behavior; prohibited result is a fifth broad repair loop or reopening accepted movement authority.
+- Delivery gear: Gear 1 Direct.
+- Maximum independent agent dispatches: 0.
+- Mic checkpoint: one timeboxed isolated watch/Bored field test, then `accept/freeze` or `park`.
+- Allowed edit surface: `watch-behavior-policy.js`, `scripts/check-watch-behavior-policy.js`, this deliverable, M0/status/tracker handoff documents, and no other runtime source unless a crash/destructive/major-obstruction defect proves it necessary.
+- Automated proof: exact 0.12 start / 0.50 saturation assertions, posture/lane checks, syntax/contracts/acceptance lane.
+- Stop condition: first field-test disposition recorded; no additional repair without a new Mic ruling.
+
 ## In Scope
 - Event-driven watch trigger from existing local media session telemetry (`isPlaying`, `sourceAppLabel`, provider).
 - Coupling playback signal with foreground-window bounds from `14ab` to pick one active watch target.
@@ -31,10 +43,11 @@ Mic approved the [`One Day With Her` Steam-demo roadmap](./00-steam-demo-roadmap
   - deterministic fallback order when preferred candidates are blocked: `bottom_center` -> `bottom_right_quarter` -> `bottom_left_quarter`
   - bounded on-window placement allowed only in bottom-edge band inherited from `14ab`
   - if no bottom-edge anchor is valid, suppress watch anchor with explicit fallback reason (no top/side fallback anchors in first slice)
-- Playful watch behavior lanes:
-  - `window_perch_watch` (sit/stare at contents)
-  - `window_edge_patrol` (walk edge while peering in)
-  - `window_run_bounce` (bounded run to edge + bounce-off reaction)
+- Calm sit-dominant watch behavior lanes:
+  - `window_sit_perch` (dominant seated watch posture)
+  - `window_stand_perch` (bounded standing watch posture)
+  - `window_walk_nudges` (minor short walk garnish, never a run lane)
+  - `window_get_up_transition` / `window_sit_down_transition` (one-loop posture bridges)
 - Utility/FSM/BT planning for watch-vs-roam arbitration using deterministic `events + time` inputs.
 - Observability fields for target window, playback source, selected watch behavior, and suppression/fallback reasons.
 
@@ -52,7 +65,7 @@ Mic approved the [`One Day With Her` Steam-demo roadmap](./00-steam-demo-roadmap
 - Sprite/animation contract checks available.
 
 ## Showcase Promise (Mandatory)
-When media playback is active on a focused window, the pet moves to a deterministic bottom-edge watch anchor for a back-turned viewing illusion and cycles playful watch behaviors instead of constant generic roaming, while exposing explicit reason/fallback visibility.
+When media playback is active on a focused window, the pet moves to a deterministic bottom-edge watch anchor and settles into calm, sit-dominant viewing. Standing chance rises from exactly 12% to 50% over eight continuous minutes, walk nudges remain minor, and the runtime exposes explicit reason/fallback visibility.
 
 ## Operator Demo Script (Mandatory)
 1. Start app on Windows with `Roam: Desktop` active.
@@ -60,46 +73,48 @@ When media playback is active on a focused window, the pet moves to a determinis
 3. Start a video in a detectable media app (for example YouTube in browser, VLC, or Windows Media Player) and focus the playback window.
 4. Wait one behavior decision cycle.
 5. Confirm pet moves to a bottom-edge watch anchor (corner-preferred per `14ab` weighting, or a deterministic fallback-order anchor if preferred candidates are blocked).
-6. Keep playback active and observe at least two watch behavior transitions (`window_perch_watch`, `window_edge_patrol`, or `window_run_bounce`).
-7. Pause/stop playback.
-8. Confirm pet exits watch behavior and returns to normal roam arbitration.
+6. Keep playback active and confirm the current lane stays within `window_sit_perch`, `window_stand_perch`, `window_walk_nudges`, or the two posture transitions; no retired run-bounce lane appears.
+7. Continue through the five-minute boredom threshold and confirm Bored changes are visible rather than one repeated neutral idle fallback.
+8. Pause/stop playback.
+9. Confirm pet exits watch behavior and returns to normal roam arbitration.
 
 ## Failure / Recovery Script (Mandatory)
-1. Simulate media-sensor degraded/unavailable while a playback window is focused.
-2. Confirm watch behavior is suppressed with explicit reason and pet falls back safely (no freeze).
-3. Restore media sensor and playback.
-4. Confirm watch behavior resumes with deterministic target/anchor selection.
+1. Pause/stop the focused playback while the pet is watching or Bored.
+2. Confirm the pet exits watch/Bored without freezing and returns to normal roam arbitration.
+3. Resume/focus playback.
+4. Confirm watch target and calm watch behavior re-activate.
 
 ## Quick Operator Test Card (Mandatory)
 ### Preflight (2 min max)
 1. Run: `npm start`
 2. Open: tray `Status...` -> `Behavior Runtime` detail
-3. Confirm start signal: `Watch Behavior: idle` and media sensor healthy.
+3. Confirm start signal: `Watch Behavior: idle` and no active watch target before playback.
 
-### Happy Path (5 min max)
+### Happy Path (7 min max)
 1. Action: start/focus active video playback window.
    - Expect: `Watch Target` populated with source app + bounds.
 2. Action: wait one decision cycle.
-   - Expect: pet settles at bottom-edge watch anchor (or explicit bottom-edge anchor unavailable reason).
-3. Action: continue playback for another cycle.
-   - Expect: playful watch behavior transition visible without motion instability.
+   - Expect: pet settles at bottom-edge watch anchor (or explicit bottom-edge anchor unavailable reason) and enters a current calm lane.
+3. Action: keep playback focused through the five-minute boredom threshold.
+   - Expect: watch remains predominantly Sit/Stand with only minor walk nudges; no run-bounce lane; Bored uses visible non-neutral clip changes rather than one repeated idle fallback.
 
-### Failure + Recovery (5 min max)
-1. Break it: disable/degrade media sensor during playback.
-   - Expect degraded signal: explicit watch suppression reason.
-2. Recover it: re-enable sensor and resume playback.
-   - Expect recovered signal: watch target and watch behavior re-activate.
+### Failure + Recovery (2 min max)
+1. Break it: pause/stop playback.
+   - Expect: watch/Bored exits cleanly and the pet returns to normal roam.
+2. Recover it: resume and focus playback.
+   - Expect: watch target and calm watch behavior re-activate.
 
 ### Pass / Fail Checklist
 - [ ] Playback-triggered watch target selection is visible.
 - [ ] Bottom-edge-only watch anchor behavior is visible.
-- [ ] Playful watch behaviors occur without drag/clamp regressions.
-- [ ] Degraded media path is explicit and recoverable.
+- [ ] Watch is calm and sit-dominant; current lanes only, with no run-bounce behavior.
+- [ ] Bored changes are visibly varied rather than a repeated neutral idle fallback.
+- [ ] Playback stop/resume exits and recovers watch behavior cleanly.
 
 ## Acceptance Evidence Checklist (Mandatory)
 - [ ] Status capture with active watch target + anchor reason.
-- [ ] Status capture showing at least one playful watch behavior transition.
-- [ ] Status capture for degraded media sensor suppression and recovery.
+- [ ] Status capture/report showing a current calm watch lane and no retired lane.
+- [ ] Owner report on Bored clip variety and playback stop/resume recovery.
 - [ ] Automated row `D14b-event-driven-watch-behavior` passed.
 
 ## Public Interfaces / Touchpoints
@@ -116,8 +131,9 @@ When media playback is active on a focused window, the pet moves to a determinis
 ## Acceptance Bar
 - Active playback can deterministically trigger a focused-window watch behavior.
 - Bottom-edge-only anchor contract works with explicit suppression/fallback reason when blocked.
-- Playful watch behavior lanes are visible and bounded.
-- Failure/recovery paths are explicit, deterministic, and non-stalling.
+- Calm sit-dominant watch lanes are visible and bounded; exact stand chance rises 12% -> 50% over eight minutes.
+- Bored clip changes remain visible without quiet neutral fallback.
+- Playback stop/resume recovery is explicit and non-stalling.
 - Main-process movement authority and clamp invariants remain intact.
 
 ## Operator Feedback Spec Delta (2026-08-24, second review)
@@ -389,26 +405,30 @@ Locked decisions (operator, 2026-08-25):
       path verified (baseline clip + sleep-lane override clip/direction/overlay)
 
 ## Visible App Outcome
-- Visible app/runtime change delivered: media watch dwell now runs playful watch
-  behavior lanes (perch/patrol/run-bounce) with Status visibility; second slice
-  delivers sticky watch + the Bored state, own-surface focus neutrality,
-  `screen-saver` always-on-top, cross-monitor seam walk, Status auto-refresh +
-  humanized avoid-monitor copy, and the watch-session event ring; third slice
-  fixes the Bored churn regression (`holdUntilReactivated`), moves lane dwell
-  to loop-count cadence, converts all sheets to row-stacked direction stacks,
-  and ships five hue-tinted placeholder states (Pace/Sleep/Fidget/Sit/Stand)
-  that the Bored micro-BT and roam legs now use. Deterministic checks green
-  (`check:syntax`, `check:contracts`, `check:acceptance` -> `29/29`). Operator
-  acceptance pass pending for the Acceptance Gate.
+- **PARKED:** the default isolated owner trial cannot reach media-aware watch
+  behavior. While focused YouTube playback was visibly active, Status reported
+  `Watch Behavior: none` and the pet continued ordinary Roam behavior. The
+  corrected stand ramp and calm lanes remain in source, but they are not
+  player-reachable through the required `npm start` trial path.
 
 ## Acceptance Notes
-- Operator demo + failure/recovery script pending (post Build Gate).
-- Field-test feedback items (premature roam exit, monitor "pop", Status
-  focus-steal, short watch duration, unclear avoid labels, on-top under
-  fullscreen, "slides with no words") are addressed by the second slice;
-  the second operator pass is the Acceptance Gate evidence.
+- Mic's first visible mismatch is terminal for this bounded attempt: the pet no
+  longer notices Spotify or YouTube playback and keeps roaming.
+- Screenshot evidence shows focused, playing YouTube beside a healthy Behavior
+  Runtime whose `Watch Behavior` value is `none`.
+- The preserved isolated-run log contains 856 state lines, zero `[pet-watch]`
+  events, zero `media_playing` reasons, and 35 short generic foreground-inspect
+  entries. Those six-second inspect visits are not sticky media-watch sessions.
+- Root cause is confirmed at the launch boundary introduced by checkpoint
+  `637a00e`: isolated mode sets `buildStartupLanePolicy(...).localMedia` to
+  `false` and overlays `sensors.media.enabled = false`; the isolation contract
+  check explicitly asserts that local media is disabled.
+- Per the M0B close-or-park contract, this is recorded as `PARK`. No product
+  repair or fifth 14b iteration is authorized by this disposition.
 
 ## Iteration Log
+- `2026-08-27`: M0B owner trial returned `PARK`: focused YouTube playback did not populate a watch target and the pet continued Roam. Screenshot, preserved runtime log, source trace, and isolation-policy contract agree that default `npm start` disables the local-media startup lane and sensor. No repair attempted; 14b is terminally parked.
+- `2026-08-27`: M0B Gear-1 correction completed with strict RED/GREEN proof: exact saturation test failed at 0.38, root formula corrected to base 0.12 + ramp 0.38 = 0.50, current acceptance wording replaced retired lanes. Full check green; acceptance `30/30`; canonical evidence unchanged. The later owner trial returned `PARK`.
 - `2026-08-25`: Product-roadmap pivot approved. Status `implementing` -> `blocked`; broad iteration stopped. One isolated M0 close-or-park attempt remains.
 - `2026-03-08`: Queued draft created to capture post-`14ab` playful watch behavior contract.
 - `2026-03-09`: Anchor policy aligned with `14ab` bottom-edge WatchMode contract (no side/top fallback anchors in first slice).
@@ -422,13 +442,30 @@ Locked decisions (operator, 2026-08-25):
 - `2026-08-25`: Third implementation slice shipped: `holdUntilReactivated` state-runtime hold (churn fix + regression test), frozen per-beat Bored visuals (no mid-beat clip swaps), loop-count cadence for both watch lane families, all sheets converted to row-stacked single files (manifest v2 `row_per_direction`; loader + `check-assets.js` layout-aware), five hue-tinted placeholder states via `scripts/build-stacked-sheets.py`, rewatch Sit/Stand parity alternation, ~15% Pace roam legs, renderer desat retired. 16-direction system explicitly deferred to a future gated deliverable. Checks green: `check:syntax`, `check:contracts` (27), `check:acceptance` -> `29/29`, live runtime hold regression ✓.
 - `2026-08-25`: The `14b` workflow-snapshot sync that was pending against the project guidance document is now obsolete: Mic has directed that status updates go to repo-root `STATUS.md` instead (see STATUS.md header). No further writes of status text to the protected project guidance file.
 
+## M0B Build Value Receipt (`2026-08-27`)
+
+| Item | Result |
+|---|---|
+| Player capability now real | None through the required isolated launch path; the corrected 12% -> 50% policy is unreachable because isolated mode disables local media sensing |
+| Exact trial | `npm start` -> focus detectable video -> observe calm watch through Bored -> stop/resume playback -> tray Quit |
+| Expected visible result | Predominantly Sit/Stand, minor short Walk only, no run-bounce, visibly varied Bored clips, clean stop/resume recovery |
+| Actual visible result | Focused YouTube playback produced no watch target; Status remained `Watch Behavior: none`; pet continued Roam |
+| Automated proof | Policy RED at `0.38`, GREEN at exact `0.50`; current `npm run check` passes; isolated startup-policy probe returns `localMedia: false`; preserved owner-run log has `0` media-watch events |
+| Mic observation | `PARK` - "The pet no longer notices when I play media such as Spotify or YouTube" |
+| Spend | Gear 1 Direct; `0 / 0` independent dispatches; `0 / 1` correction cycles consumed |
+| Remaining gap | A future admitted deliverable must decide whether and how read-only local media sensing may run safely in an isolated profile |
+| Cut/defer | No broad watch redesign, movement-authority changes, new art, isolation-policy repair, or another 14b loop |
+| Recommendation | `PARK/CLOSE` - remove 14b from the critical path and preserve the evidence |
+
 ## Gate Status
 - `Spec Gate`: `passed` (`2026-08-24`; operator reviewed drafted deliverable as-is; second-review spec delta locked same day; third + fourth review deltas locked `2026-08-25`)
-- `Build Gate`: `passed` (`2026-08-25`; four slices implemented, checks green, demoable via media playback + `Status -> Behavior Runtime`)
-- `Acceptance Gate`: `pending` (fifth operator field-test pass: calm sit-dominant WatchMode + Bored beat trail in `pet-debug.log` + GetUp/SitDown transitions)
-- `Overall`: `blocked` (one bounded M0 close-or-park attempt; no further broad iteration)
+- `Build Gate`: `passed` (`2026-08-27`; exact ramp correction, current card, full checks + acceptance `30/30`)
+- `Acceptance Gate`: `parked` (`2026-08-27`; required isolated trial cannot detect active media)
+- `Overall`: `blocked` (`parked`; terminal M0B disposition, no further broad iteration)
 
 ## Change Log
+- `2026-08-27`: M0B owner trial failed at entry: default isolated mode suppresses the local-media lane and forces the media sensor disabled, so active YouTube/Spotify cannot populate a watch target. Mic's exact mismatch is recorded and 14b is parked without another repair loop.
+- `2026-08-27`: M0B Build Gate passed. Exact stand ramp corrected from accidental 38% ceiling to promised 50%; current acceptance card names calm lanes and simple playback recovery; full regression + acceptance `30/30` green. The subsequent owner trial parked the deliverable.
 - `2026-08-25`: Approved Steam-demo roadmap superseded the prior execution order; `14b` blocked for one M0 close-or-park attempt and no longer blocks `14c` or future demo milestones.
 - `2026-03-08`: File created from post-`14ab` handoff planning.
 - `2026-03-09`: Replaced lower-right-first anchor language with bottom-edge-only watch anchor contract.
