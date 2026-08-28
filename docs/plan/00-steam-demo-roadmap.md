@@ -68,7 +68,7 @@ Normal play follows real time. A deterministic accelerated preview/test mode can
 | Interruptions | Soft priorities: user/AI interaction pre-empts, then routine resumes, adapts, or skips |
 | Connected Mind | Generic authenticated agent endpoint tested with Hermes; preserve OpenClaw as a second adapter |
 | Offline core | Authored deterministic personality/routines always available |
-| Local LLM | Mandatory Milestone 0 spike; inclusion/default status decided by evidence |
+| Local LLM | M0 verdict `PARTIAL`: authored offline core is universal; SmolLM3-3B Q4_K_M is a future optional 16 GiB+ brain pending representative-hardware QA; no 8 GiB default |
 | Input/output | Text chat and voiced/TTS responses required; push-to-talk dictation is a stretch goal |
 | Content packs | Data-driven assets and declarative routines first; permissioned code plugins later |
 | Ecosystem order | Internal packs → prove second pack → first-party DLC → public data mods → permissioned code plugins |

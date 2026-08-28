@@ -1,7 +1,7 @@
 # Steam Demo Milestone 0: Truth Before Production
 
 **Deliverable ID:** `steam-demo-m0-truth-before-production`
-**Status:** `implementing` (M0C admitted; execution not started)
+**Status:** `accepted` (Milestone 0 terminal)
 **Owner:** `Mic + Primea`
 **Last Updated:** `2026-08-27`
 **Depends On:** [`00-steam-demo-roadmap.md`](./00-steam-demo-roadmap.md)
@@ -31,11 +31,11 @@ This is a prerequisite umbrella, not one production implementation bundle. M0A, 
 - Fail: record the exact player-visible defect and park it unless the defect is a crash, destructive behavior, or major ambient obstruction.
 - No broad fifth repair cycle.
 
-### M0C - Offline Brain comparison spike
+### M0C - Consumer Offline Brain comparison spike
 
-- Compare Qwen3-1.7B and SmolLM3-3B through standalone `llama.cpp` experiments.
-- Measure cold load, warm first token, streaming rate, memory, CPU/GPU contention, personality consistency, state grounding, structured output reliability, drift, and perceived first spoken response.
-- Test Phi-4-mini-instruct only if both primary candidates miss the quality bar and a bounded third comparison is justified.
+- Compare bounded Apache candidates under CPU-only 8 GiB minimum / 16 GiB recommended profiles through standalone `llama.cpp` experiments.
+- Measure cold load, warm first token, streaming rate, resident memory, personality consistency, state grounding, structured output reliability, and owner conversational feel.
+- Retain authored offline behavior as universal; local model remains optional and evidence-gated.
 - Produce a written `VALIDATED`, `PARTIAL`, or `INVALIDATED` verdict.
 
 ## Out of Scope
@@ -142,15 +142,15 @@ Mic can inspect one Milestone 0 evidence package and see all three truths withou
 
 ## Acceptance Evidence Checklist (Mandatory)
 
-- [ ] Isolated profile path and ownership summary.
-- [ ] Before/after live-memory sentinel or hash evidence.
-- [ ] Before/after tracked-worktree evidence.
-- [ ] `14b` operator result and final disposition.
-- [ ] Candidate model versions, quant files, sizes, and hardware profile.
-- [ ] Load/latency/streaming/memory/CPU-GPU measurements.
-- [ ] Persona and structured-output evaluation results.
-- [ ] Written Offline Brain verdict.
-- [ ] Failure/recovery output for invalid isolation root.
+- [x] Isolated profile path and ownership summary.
+- [x] Before/after live-memory sentinel or hash evidence.
+- [x] Before/after tracked-worktree evidence.
+- [x] `14b` operator result and final disposition.
+- [x] Candidate model versions, quant files, sizes, and hardware profile.
+- [x] Load/latency/streaming/memory/CPU measurements.
+- [x] Persona and structured-output evaluation results.
+- [x] Written Offline Brain verdict.
+- [x] Failure/recovery output for invalid isolation root.
 
 ## Development Run Log / Value Receipts (Mandatory)
 
@@ -159,7 +159,7 @@ Mic can inspect one Milestone 0 evidence package and see all three truths withou
 | M0A isolation | Sentinel-backed isolation accepted; UX debt retained | `GO with UX debt` | `3 / 3` | `2 / 2` | `accepted` |
 | M0B `14b` disposition | `PARKED`: isolated `npm start` disables local media sensing, so active playback cannot produce a watch target | `PARK` | `0 / 0` | `0 / 1` | `closed_parked` |
 | M0B2 isolated local media | Isolated media entry + YouTube stop/resume accepted | `GO M0B2` | `2 total` | `1 / 1 + owner exception` | `accepted` |
-| M0C Offline Brain | Exact two-model comparison contract admitted | `pending` | `0 / 0` | `0 / 1` | `implementing` |
+| M0C Offline Brain | No 8 GiB default; Smol accepted for optional 16 GiB+ tier | `5/5 owner score` | `0 / 0` | `1 / 1` | `accepted PARTIAL` |
 
 Append the full workflow Value Receipt after each work item. Do not admit the next player-facing run without Mic's explicit `GO`; a risk-only prerequisite may continue only when its named boundary is proven and its receipt recommends `GO`.
 
@@ -226,6 +226,10 @@ Likely surfaces; exact file authority must be confirmed by Architect inspection:
 
 ## Iteration Log
 
+- `2026-08-27`: Mic scored Smol 5/5 across all quality dimensions. M0C accepted `PARTIAL`; Milestone 0 terminal accepted. Smol becomes a future optional 16 GiB+ candidate; no 8 GiB default.
+- `2026-08-27`: M0C R2 Build Gate passed. Two minimum candidates fit but fail grounding; Smol passes grounding and the 16 GiB CPU lane. Single-purpose owner trial smoke passed with the pet explicitly disconnected; zero residue.
+- `2026-08-27`: M0C R1 owner mismatch. The pet was not model-connected and the GPU/all-layer/8K/four-slot Darkstar lane did not answer the 8 GiB/16 GiB customer question. R1 acceptance authority withdrawn; exact processes/previews closed with zero residue; one consumer-profile correction admitted.
+- `2026-08-27`: M0C Build Gate passed. Pinned CUDA tool build, exact model hashes/storage, harness tests, sequential latency/schema/grounding/failure/cleanup evidence, and live blind A/B + isolated pet all passed. Acceptance pending Mic's scores/smoothness/verdict.
 - `2026-08-27`: Media Companionship Design approved/locked and ADR-0025 recorded. M0C admitted at Gear 1 with pinned host/tool/model/hash/storage/measurement/owner-test contract; no downloads or spike code started.
 - `2026-08-27`: Mic gave `GO M0B2`. Isolated trail corroborated 3 watch-session starts, 2 stable-stop exits with `local_media_stopped`, matching Idle recovery, and fresh resume sessions. M0B2 Acceptance Gate passed.
 - `2026-08-27`: Exact M0B2 owner-exception fix passed: lost-edge/interrupted-state stable stop now clears active watch anchor/session. RED/GREEN, full checks, acceptance `30/30`, and canonical hashes green; no reviewer dispatched; retest pending.
@@ -256,7 +260,8 @@ Likely surfaces; exact file authority must be confirmed by Architect inspection:
 ## Gate Status
 
 - `M0A Spec Gate`: `passed` (`2026-08-26`)
-- `M0 umbrella Spec Gate`: `in_progress`
+- `M0 umbrella Spec Gate`: `passed`
+- `M0 umbrella Acceptance Gate`: `accepted` (`2026-08-27`)
 - `M0A Build Gate`: `passed_by_owner_override` (`2026-08-26`)
 - `M0A Acceptance Gate`: `accepted` (`2026-08-27`)
 - `M0B Spec Gate`: `passed` (`2026-08-27`; one close-or-park run)
@@ -265,13 +270,17 @@ Likely surfaces; exact file authority must be confirmed by Architect inspection:
 - `M0B2 Spec Gate`: `passed` (`2026-08-27`; Gear-2 boundary target fixed)
 - `M0B2 Build Gate`: `passed_by_owner_exception` (`2026-08-27`)
 - `M0B2 Acceptance Gate`: `accepted` (`2026-08-27`; `GO M0B2`)
-- `M0C Spec Gate`: `passed` (`2026-08-27`; exact comparison contract)
-- `M0C Build Gate`: `not_started`
-- `M0C Acceptance Gate`: `not_started`
-- `Overall`: `implementing` (M0C)
+- `M0C Spec Gate`: `passed` (`2026-08-27`; consumer R2)
+- `M0C Build Gate`: `passed` (`2026-08-27`; CPU evidence + owner artifact)
+- `M0C Acceptance Gate`: `accepted` (`PARTIAL`; owner 5/5)
+- `Overall`: `accepted`
 
 ## Change Log
 
+- `2026-08-27`: M0C accepted `PARTIAL`; Milestone 0 terminal accepted; M1 unblocked.
+- `2026-08-27`: M0C R2 Build Gate passed; no 8 GiB default validated; Smol optional 16 GiB owner decision pending.
+- `2026-08-27`: Withdrew M0C R1 from acceptance and re-baselined around CPU-only 8 GiB minimum / 16 GiB recommended systems.
+- `2026-08-27`: M0C Build Gate passed; blind owner comparison live; terminal verdict pending.
 - `2026-08-27`: Approved Media Companionship Design and admitted M0C bounded comparison; execution not started.
 - `2026-08-27`: M0B2 accepted by Mic with corroborated runtime pause/resume lifecycle; next order decision is media-design review versus M0C admission.
 - `2026-08-27`: Exact owner-exception source freeze passed full proof without another reviewer; owner retest ready.

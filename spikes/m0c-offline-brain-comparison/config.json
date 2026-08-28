@@ -1,0 +1,70 @@
+{
+  "schemaVersion": "virtual-pet-m0c-v1",
+  "tool": {
+    "root": "L:/AI_Models/VirtualPet/M0C/llama.cpp-v0.3.0",
+    "serverPath": "L:/AI_Models/VirtualPet/M0C/llama.cpp-v0.3.0/build-cpu/bin/llama-server.exe",
+    "expectedCommit": "c1d0e7a004015f23bc0233470b747b596f29b264"
+  },
+  "runtime": {
+    "profile": "minimum-8gb",
+    "host": "127.0.0.1",
+    "uiPort": 18080,
+    "candidatePorts": [18081],
+    "contextSize": 2048,
+    "gpuLayers": 0,
+    "threads": 4,
+    "batchThreads": 4,
+    "parallelSlots": 1,
+    "healthTimeoutMs": 120000,
+    "requestTimeoutMs": 120000,
+    "maxTokens": 180,
+    "limits": {
+      "modelBytes": 1610612736,
+      "workingSetBytes": 2147483648,
+      "firstTokenP95Ms": 1500,
+      "firstSentenceP95Ms": 4000,
+      "tokensPerSecondMedian": 8
+    }
+  },
+  "candidates": [
+    {
+      "id": "qwen35-q4",
+      "tier": "minimum-8gb",
+      "name": "Qwen3.5-0.8B Q4_K_M",
+      "repo": "bartowski/Qwen_Qwen3.5-0.8B-GGUF",
+      "file": "Qwen_Qwen3.5-0.8B-Q4_K_M.gguf",
+      "modelPath": "L:/AI_Models/VirtualPet/M0C/models/qwen3.5-0.8b-q4/Qwen_Qwen3.5-0.8B-Q4_K_M.gguf",
+      "expectedBytes": 579615840,
+      "expectedSha256": "fb044e93939a70469c905781334f5de1e6c8b608ced6cbc8c9249bd4127d9526",
+      "license": "Apache-2.0 upstream; community GGUF conversion",
+      "maxTokens": 96,
+      "softThinkingSwitch": false,
+      "disableThinking": true,
+      "sampling": { "temperature": 1.0, "top_p": 1.0, "top_k": 20, "presence_penalty": 2.0 }
+    },
+    {
+      "id": "qwen-q4",
+      "tier": "minimum-8gb",
+      "name": "Qwen3-1.7B Q4_K_M",
+      "repo": "bartowski/Qwen_Qwen3-1.7B-GGUF",
+      "file": "Qwen_Qwen3-1.7B-Q4_K_M.gguf",
+      "modelPath": "L:/AI_Models/VirtualPet/M0C/models/qwen3-1.7b-q4/Qwen_Qwen3-1.7B-Q4_K_M.gguf",
+      "expectedBytes": 1282439584,
+      "expectedSha256": "72c5c3cb38fa32d5256e2fe30d03e7a64c6c79e668ad84057e3bd66e250b24fb",
+      "license": "Apache-2.0 upstream; community GGUF conversion",
+      "sampling": { "temperature": 0.7, "top_p": 0.8, "top_k": 20, "presence_penalty": 1.5 }
+    },
+    {
+      "id": "smol-q4",
+      "tier": "recommended-16gb",
+      "name": "SmolLM3-3B Q4_K_M",
+      "repo": "ggml-org/SmolLM3-3B-GGUF",
+      "file": "SmolLM3-Q4_K_M.gguf",
+      "modelPath": "L:/AI_Models/VirtualPet/M0C/models/smollm3-3b-q4/SmolLM3-Q4_K_M.gguf",
+      "expectedBytes": 1915305312,
+      "expectedSha256": "8334b850b7bd46238c16b0c550df2138f0889bf433809008cc17a8b05761863e",
+      "license": "Apache-2.0",
+      "sampling": { "temperature": 0.7, "top_p": 0.8, "top_k": 20, "presence_penalty": 1.0 }
+    }
+  ]
+}

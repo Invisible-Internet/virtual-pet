@@ -1,0 +1,16 @@
+server-*.log
+automated-*.json
+automated-*.md
+candidate-*.json
+candidate-*.md
+latest-automated.json
+latest-automated.md
+latest-candidate-*.json
+latest-candidate-*.md
+latest-recommended-16gb.json
+latest-recommended-16gb.md
+blind-session.json
+owner-scorecards.json
+owner-reveal.json
+owner-isolated-pet.log
+owner-smol-16gb-score.json

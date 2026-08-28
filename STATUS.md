@@ -7,15 +7,16 @@
 
 ## Current Deliverable
 - `steam-demo-m0-truth-before-production`
-- Workflow State: `implementing` (M0C Offline Brain comparison admitted)
+- Workflow State: `accepted` (Milestone 0 terminal; M1 not yet admitted)
 - Product Authority: `docs/plan/00-product-vision.md`
 - Steam Demo Roadmap: `docs/plan/00-steam-demo-roadmap.md`
-- Last Completed Deliverable: `steam-demo-m0b2-isolated-local-media-sensing` (accepted 2026-08-27)
-- Active M0 Sub-item: `steam-demo-m0c-offline-brain-comparison` (`implementing`; execution not started)
+- Last Completed Deliverable: `steam-demo-m0-truth-before-production` (accepted 2026-08-27)
+- Active M0 Sub-item: `none` (M0C accepted `PARTIAL`)
 
 ## Gate Status (`steam-demo-m0-truth-before-production`)
 - `M0A Spec Gate`: `passed` (`2026-08-26`; plan v2 exact surface)
-- `M0 umbrella Spec Gate`: `in_progress` (M0C remains)
+- `M0 umbrella Spec Gate`: `passed`
+- `M0 umbrella Acceptance Gate`: `accepted` (`2026-08-27`; all three truths terminal)
 - `M0A Build Gate`: `passed_by_owner_override` (`2026-08-26`; 0 P0/P1; test-only P2 logged)
 - `M0A Acceptance Gate`: `accepted` (`2026-08-27`; GO with UX debt)
 - `M0B Spec Gate`: `passed` (`2026-08-27`; zero dispatches, one field test)
@@ -24,9 +25,9 @@
 - `M0B2 Spec Gate`: `passed` (`2026-08-27`; owner re-scope, Gear 2)
 - `M0B2 Build Gate`: `passed_by_owner_exception` (`2026-08-27`; full proof green)
 - `M0B2 Acceptance Gate`: `accepted` (`2026-08-27`; `GO M0B2`)
-- `M0C Spec Gate`: `passed` (`2026-08-27`; bounded two-model comparison)
-- `M0C Build Gate`: `not_started`
-- `M0C Acceptance Gate`: `not_started`
+- `M0C Spec Gate`: `passed` (`2026-08-27`; consumer R2)
+- `M0C Build Gate`: `passed` (`2026-08-27`; CPU resource/quality lanes + owner artifact)
+- `M0C Acceptance Gate`: `accepted` (`2026-08-27`; `PARTIAL`, Smol owner 5/5)
 - Mic re-scoped the now-settled M0A boundary to Gear 2: Primea direct build plus one fresh final focused review. Product edits are authorized only on plan v2's exact surface. M0B/M0C remain Gear-1 direct work.
 
 ## Approved Product Direction (`2026-08-25`)
@@ -41,7 +42,7 @@
 The Steam demo container is **One Day With Her**. Normal play follows real local time; deterministic accelerated preview/test mode proves the full day.
 
 ## Current Build Outcome
-**Media design locked; M0C admitted** — ADR-0025 now fixes `Routine -> Activity -> Phase -> Behavior -> Animation`, Bored as shared pressure-relief Phase, unknown-media suppression, persistent Watching/Listening direction, existing-or-temporary boombox, and reversible temporary headphones. M0C is a Gear-1 two-model standalone spike with exact 3.492 GiB model payload, 8 GiB cap, pinned hashes/tool commit, blind owner UI, and no production integration. No download or spike code has started.
+**Milestone 0 accepted** — M0A isolation accepted with UX debt; M0B parked; M0B2 YouTube media pause/resume accepted; M0C verdict `PARTIAL`. No 8 GiB model default is validated. SmolLM3-3B Q4_K_M passes the 16 GiB CPU lane and Mic scored it 5/5 across all five quality dimensions, so it is approved as a future optional 16 GiB+ local brain. Authored offline behavior remains universal. Representative hardware QA, packaging, and production integration remain later gates. All M0C processes are stopped; residue is zero.
 
 ## Workflow Reset Value Receipt
 
@@ -116,9 +117,9 @@ The Steam demo container is **One Day With Her**. Normal play follows real local
 | Recommendation | `GO accepted`; M0A terminal, do not reopen for retained debt |
 
 ## Next 3 Actions
-1. Build pinned `llama.cpp v0.3.0` from source with installed CUDA 12.8 under `L:\AI_Models\VirtualPet\M0C`.
-2. Download/hash the exact Qwen3-1.7B Q8_0 and SmolLM3-3B Q4_K_M GGUFs within the 8 GiB cap.
-3. Build the disposable blind A/B harness, run measurements, and stop for Mic's comparison; no M1 integration.
+1. Create a clean M0 terminal checkpoint commit.
+2. Admit M1 Product Kernel with a fresh Owner Value Contract and proportional gear.
+3. Carry Smol packaging/integration and representative 16 GiB QA as explicit later Mind/Talk-and-Voice work; do not make it the 8 GiB default.
 
 ## Open Items / Deferred
 - M0A UX debt: expose/discover `Run Reflection Now`; render locked integration controls with their actual disabled value instead of a contradictory Enabled face.
@@ -130,6 +131,10 @@ The Steam demo container is **One Day With Her**. Normal play follows real local
 - Cozy Home and Assistant Workday remain named future content packs after Core Day + Pool Day prove Content Pack v1.
 
 ## Changelog
+- `2026-08-27`: Mic scored Smol 5/5 across every quality dimension. M0C accepted `PARTIAL`; Milestone 0 terminal accepted. Smol is a future optional 16 GiB+ brain; no 8 GiB default.
+- `2026-08-27`: M0C R2 Build Gate passed. No 8 GiB candidate clears grounding; Smol clears the 16 GiB technical lane. Single-purpose optional-tier owner artifact smoke-tested; zero residue; owner decision pending.
+- `2026-08-27`: Mic rejected the unclear Darkstar-centric M0C trial and clarified the real target: optimized conversation on common 8 GiB minimum / 16 GiB recommended PCs. R1 withdrawn; live UI/model/pet processes stopped with zero residue; consumer R2 admitted as correction `1 / 1`.
+- `2026-08-27`: M0C Build Gate passed. Exact models/tooling verified under cap; automated comparison and failure cleanup passed; blind owner UI + isolated pet running for final scores/verdict.
 - `2026-08-27`: Mic locked the Media Companionship Design; ADR-0025 recorded. M0C admitted with exact host/tool/model/hash/storage/measurement/owner-test contract. No downloads or spike code started.
 - `2026-08-27`: Mic gave `GO M0B2`. Isolated trail corroborated YouTube watch entry, two `local_media_stopped` exits, Idle recovery, and fresh resume sessions. M0B2 accepted.
 - `2026-08-27`: Exact M0B2 owner-exception fix passed RED/GREEN, full checks, acceptance `30/30`, and unchanged canonical hashes. No reviewer dispatched; owner retest pending.

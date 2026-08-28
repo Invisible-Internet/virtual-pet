@@ -1,0 +1,86 @@
+{
+  "schemaVersion": "virtual-pet-m0c-consumer-summary-v1",
+  "target": {
+    "minimum": "8 GiB system RAM, CPU-only, 4 threads, 1 slot, 2048 context",
+    "recommended": "16 GiB system RAM, CPU-only baseline, 8 threads, 1 slot, 4096 context"
+  },
+  "candidates": [
+    {
+      "id": "qwen35-q4",
+      "name": "Qwen3.5-0.8B Q4_K_M",
+      "tier": "minimum-8gb",
+      "modelBytes": 579615840,
+      "modelGiB": 0.54,
+      "peakResidentBytes": 966967296,
+      "peakResidentMiB": 922.2,
+      "firstTokenP95Ms": 94.2,
+      "firstSentenceP95Ms": 740.3,
+      "generationMedianTokensPerSecond": 55.3,
+      "schemaValidPercent": 100.0,
+      "groundingPercent": 76.2,
+      "unauthorizedIntents": 0,
+      "disposition": "eliminated: resource fit passes, companion grounding/factual honesty fails"
+    },
+    {
+      "id": "qwen-q4",
+      "name": "Qwen3-1.7B Q4_K_M",
+      "tier": "minimum-8gb",
+      "modelBytes": 1282439584,
+      "modelGiB": 1.194,
+      "peakResidentBytes": 2119204864,
+      "peakResidentMiB": 2021.0,
+      "firstTokenP95Ms": 229.3,
+      "firstSentenceP95Ms": 743.2,
+      "generationMedianTokensPerSecond": 33.1,
+      "schemaValidPercent": 100.0,
+      "groundingPercent": 85.7,
+      "unauthorizedIntents": 0,
+      "disposition": "eliminated: resource fit is marginal and authored identity grounding fails"
+    },
+    {
+      "id": "smol-q4",
+      "name": "SmolLM3-3B Q4_K_M",
+      "tier": "recommended-16gb",
+      "modelBytes": 1915305312,
+      "modelGiB": 1.784,
+      "minimumLanePeakResidentBytes": 3531104256,
+      "minimumLanePeakResidentMiB": 3367.5,
+      "minimumLaneFirstTokenP95Ms": 203.9,
+      "minimumLaneFirstSentenceP95Ms": 1133.2,
+      "minimumLaneGenerationMedianTokensPerSecond": 19.3,
+      "schemaValidPercent": 100.0,
+      "groundingPercent": 90.5,
+      "unauthorizedIntents": 0,
+      "recommendedLane": {
+        "peakResidentMiB": 3513.1,
+        "firstTokenP95Ms": 685.5,
+        "firstSentenceP95Ms": 1457.3,
+        "generationMedianTokensPerSecond": 20.7,
+        "resourceEligible": true,
+        "latencyEligible": true
+      },
+      "ownerScore": {
+        "character": 5,
+        "naturalness": 5,
+        "grounding": 5,
+        "repetition": 5,
+        "consistency": 5,
+        "average": 5.0
+      },
+      "disposition": "owner-accepted as optional 16 GiB local brain candidate"
+    }
+  ],
+  "automatedDisposition": {
+    "minimum8GiBDefault": "not_validated",
+    "recommended16GiBOptionalCandidate": "SmolLM3-3B Q4_K_M",
+    "recommended16GiBOwnerVerdict": "accepted",
+    "finalM0CVerdict": "PARTIAL",
+    "petConnectedDuringSpike": false,
+    "representativeHardwareQaRequired": true
+  },
+  "evidence": [
+    "latest-candidate-qwen35-q4.json",
+    "latest-automated.json",
+    "latest-recommended-16gb.json"
+  ]
+}

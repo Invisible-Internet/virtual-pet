@@ -37,12 +37,12 @@ Historical v1 deliverables keep their original wording and remain archived histo
 
 ## Current Deliverable
 - Current Deliverable: `steam-demo-m0-truth-before-production`
-- Workflow State: `implementing`
-- Current Status: `implementing` (M0C admitted; execution not started)
-- Last Completed Deliverable: `steam-demo-m0b2-isolated-local-media-sensing`
-- Active M0 Sub-item: `steam-demo-m0c-offline-brain-comparison` (`implementing`; Gear 1)
-- Next Detailed Target: pinned llama.cpp build + two exact model downloads + blind A/B harness
-- Next Queued Target: `none` (M1 blocked until M0C verdict)
+- Workflow State: `accepted`
+- Current Status: `accepted` (Milestone 0 terminal)
+- Last Completed Deliverable: `steam-demo-m0-truth-before-production`
+- Active M0 Sub-item: `none` (M0C accepted `PARTIAL`)
+- Next Detailed Target: M1 Product Kernel Spec Gate
+- Next Queued Target: `steam-demo-m1-product-kernel`
 - Current Gate State:
   - `M0A Spec Gate`: `passed`
   - `M0A Build Gate`: `passed_by_owner_override`
@@ -53,10 +53,11 @@ Historical v1 deliverables keep their original wording and remain archived histo
   - `M0B2 Spec Gate`: `passed`
   - `M0B2 Build Gate`: `passed_by_owner_exception`
   - `M0B2 Acceptance Gate`: `accepted`
-  - `M0C Spec Gate`: `passed`
-  - `M0C Build Gate`: `not_started`
-  - `M0C Acceptance Gate`: `not_started`
-  - `M0 umbrella Spec Gate`: `in_progress`
+  - `M0C Spec Gate`: `passed` (R2)
+  - `M0C Build Gate`: `passed` (R2)
+  - `M0C Acceptance Gate`: `accepted` (`PARTIAL`)
+  - `M0 umbrella Spec Gate`: `passed`
+  - `M0 umbrella Acceptance Gate`: `accepted`
 
 ## Approved Steam Demo Roadmap
 Execution order is now the approved [`One Day With Her` roadmap](./00-steam-demo-roadmap.md):
@@ -80,19 +81,42 @@ The former families 11-15 order remains in [`11-15-post-v1-roadmap-rough-in.md`]
 6. Pass `Spec Gate` before implementation begins.
 
 ## Next 3 Actions
-1. Build pinned llama.cpp v0.3.0 with CUDA 12.8 under the fixed external tool root.
-2. Download/hash the two primary GGUFs inside the 8 GiB cap.
-3. Build/run the disposable blind comparison and stop for Mic; no M1 integration.
+1. Commit the terminal M0 evidence and status checkpoint.
+2. Create/admit the M1 Product Kernel deliverable.
+3. Preserve Smol as optional 16 GiB+ Mind work with representative-hardware QA before release.
 
 ## Blockers
-- M0 umbrella Spec Gate is in progress; M0A Spec Gate has passed.
+- Milestone 0 has no open blocker; all sub-items are terminal.
 - M0A has no open gate; it is accepted with explicit nonblocking debt.
 - Nonblocking debt: literal missing-PID fixture and exact expected-root assertion.
 - M0B is terminally parked: default isolated launch disables local media sensing, so its owner trial could not enter media watch.
 - M0B2 is the separately admitted bounded fix; it cannot reopen 14b tuning or external provider authority.
-- M0C Spec Gate is passed and the bounded run is admitted; tool/model download, build, and spike execution have not started. M1 remains blocked until the verdict.
+- M0C is terminal `PARTIAL`: no 8 GiB default; Smol accepted as optional 16 GiB+ candidate. M1 is unblocked but not admitted.
 
 ## Last Session Summary
+- `2026-08-27` M0C/M0 final acceptance:
+  - Mic scored Smol 5/5 for character, naturalness, grounding, repetition, and consistency;
+  - M0C verdict `PARTIAL`: optional 16 GiB+ Smol brain, no 8 GiB default;
+  - trial closed; zero process residue;
+  - Milestone 0 terminal accepted; M1 unblocked but not admitted.
+- `2026-08-27` M0C consumer result:
+  - Qwen3.5 0.8B: 922 MiB resident / 55.3 tok/s / 76.2% grounding, eliminated;
+  - Qwen3 1.7B: 2021 MiB / 33.1 tok/s / 85.7%, eliminated;
+  - SmolLM3 3B: 90.5% grounding; 16 GiB lane 3513 MiB / 20.7 tok/s, eligible for owner trial;
+  - pet not connected; single-purpose Smol owner page smoke passed; zero final residue;
+  - no 8 GiB default validated; representative-machine QA remains mandatory.
+- `2026-08-27` M0C owner mismatch / R2:
+  - Mic clarified 8 GiB minimum / 16 GiB recommended as the product target;
+  - pet was never model-connected; passive smoothness canary removed from owner acceptance;
+  - R1 Darkstar GPU evidence retained only as high-end ceiling/harness proof;
+  - R2 selects CPU-only, one-slot, low-context lanes and Qwen Q4 versus Smol Q4;
+  - live preview and exact process tree closed; zero residue.
+- `2026-08-27` M0C Build Gate:
+  - checkpoint commit `9d550b6` landed before execution;
+  - pinned llama.cpp built with CUDA 12.8; exact model hashes pass; total footprint 4.623 GiB;
+  - harness self-tests, sequential automated metrics, 100% schema for both, missing-model refusal, and zero orphan servers pass;
+  - Smol passes automated grounding (95.2%); Qwen misses (85.7%) through identity surrender;
+  - blind A/B UI + isolated pet are live; Acceptance pending Mic.
 - `2026-08-27` media design lock + M0C admission:
   - Mic locked Routine -> Activity -> Phase -> Behavior -> Animation and kept FSM State internal;
   - Bored is a shared pressure-relief Phase with activity-specific Behaviors; weak classification remains unknown;

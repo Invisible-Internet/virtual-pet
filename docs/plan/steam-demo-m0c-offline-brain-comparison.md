@@ -1,7 +1,7 @@
-# Steam Demo M0C: Offline Brain Comparison Spike
+# Steam Demo M0C: Consumer Offline Brain Comparison Spike
 
 **Deliverable ID:** `steam-demo-m0c-offline-brain-comparison`
-**Status:** `implementing` (Spec Gate passed; execution not started)
+**Status:** `accepted` (`PARTIAL`; Smol optional 16 GiB tier)
 **Owner:** `Mic + Primea`
 **Last Updated:** `2026-08-27`
 **Depends On:** accepted M0A isolation, parked M0B, accepted M0B2, approved Steam-demo roadmap
@@ -9,312 +9,222 @@
 
 ## Objective
 
-Determine with real measurements and a blind owner comparison whether an approximately 2 GB local model can provide fast, characterful, state-grounded basic conversation for the default companion. End with exactly one verdict: `VALIDATED`, `PARTIAL`, or `INVALIDATED`. This is a disposable standalone spike; it does not integrate a model into Electron.
+Identify the smallest commercially practical local model/quant that can sustain a pleasant, characterful basic conversation on ordinary customer hardware. Optimize for conversational quality per byte and per CPU second, not for Darkstar's maximum throughput. End with exactly one verdict: `VALIDATED`, `PARTIAL`, or `INVALIDATED`.
+
+This remains a disposable standalone spike. It does not integrate a model into Electron or make the pet speak.
+
+## Owner Correction And R1 Disposition
+
+Mic stopped the first owner trial because its purpose and target were wrong:
+
+- the pet was only a passive animation/contention canary and was not connected to either model;
+- the UI did not explain that clearly;
+- primary measurements used Darkstar's 96 GiB GPU, all-layer offload, 8K context, four llama.cpp slots, and workstation-scale resources;
+- the owner actually needs a model decision for common 8-16 GiB systems.
+
+**Disposition:** R1 does not support M0C acceptance or a default-model decision. Its hash/build/schema/quality evidence is retained only as a high-end ceiling and harness feasibility proof. The live UI, both model servers, and isolated pet were stopped; exact residue count is zero.
+
+## Product Hardware Profiles
+
+### Minimum profile: 8 GiB system RAM
+
+- No discrete GPU assumed.
+- CPU-only inference.
+- Four inference threads.
+- One inference slot.
+- 2,048-token context.
+- Model file target: <= 1.5 GiB.
+- Brain-process peak resident working set target: <= 2.0 GiB; private bytes are also recorded diagnostically.
+- The operating system, Electron pet, renderer, and ordinary background apps must retain headroom.
+- This is the default-candidate gate.
+
+### Recommended profile: 16 GiB system RAM
+
+- No discrete GPU required; acceleration is optional upside.
+- CPU-only comparison baseline.
+- Up to eight inference threads.
+- One inference slot.
+- 4,096-token context.
+- Model file target: <= 2.25 GiB.
+- Brain-process peak resident working set target: <= 3.5 GiB; private bytes are also recorded diagnostically.
+- A candidate that fits only this lane may be an optional enhanced local brain, not the universal default.
+
+### Evidence limitation
+
+Darkstar can enforce CPU-only inference, thread count, context, slot count, and measured process memory. It cannot reproduce an older consumer CPU's IPC or prove real 8 GiB operating-system pressure merely by owning more RAM. Darkstar results therefore establish **relative efficiency and measured footprint**, not final minimum-spec certification. A real 8 GiB/representative constrained-machine QA pass remains required before Steam release.
 
 ## In Scope
 
-- Compare exactly two primary candidates through a pinned standalone `llama.cpp` loopback server:
-  - Qwen3-1.7B official Q8_0 GGUF;
-  - SmolLM3-3B Q4_K_M GGUF.
-- Measure cold load, warm first token, first complete sentence, streaming tokens/second, process RAM, VRAM delta, and host CPU/GPU contention.
-- Run a synthetic, non-personal state-grounding/persona/schema fixture plus a ten-turn conversation.
-- Validate `{ speech, emotion, suggestedIntent }` output against a safe vocabulary.
-- Provide a blind A/B owner UI with streaming text and browser `speechSynthesis` onset timing as an illustrative first-audible-response measure.
-- Run the isolated pet concurrently for an owner smoothness check while model generation is active.
-- Produce a repeatable report, raw bounded measurements, prompt fixtures, model/tool hashes, and the terminal verdict.
+- Compare exactly three bounded Apache-2.0 candidates through pinned llama.cpp:
+  - Qwen3.5-0.8B Q4_K_M as the current minimum-profile candidate;
+  - Qwen3-1.7B Q4_K_M as the prior-generation quality/size comparison;
+  - SmolLM3-3B Q4_K_M as the 16 GiB quality reference.
+- Run CPU-only, one-slot, low-context measurements sequentially.
+- Measure model bytes, cold load, first token, first complete sentence, generation tokens/second, working set, private bytes, and CPU time.
+- Run the same synthetic state-grounding/persona/schema fixture plus a ten-turn conversation.
+- Validate `{ speech, emotion, suggestedIntent }` against a safe vocabulary.
+- Provide a clearly labeled owner conversation UI only after resource eligibility is known.
+- Load one candidate at a time in the owner UI.
+- Produce raw bounded evidence and one terminal verdict.
 
-## Out of Scope
+## Out Of Scope
 
 - Production local-model integration or packaging.
+- Making the pet speak during this spike.
+- Darkstar GPU throughput as acceptance evidence.
+- Treating limited threads on Darkstar as proof of older-CPU latency.
 - Python/PyTorch inference inside Electron.
-- Writing to live Obsidian, OpenClaw, Hermes, or personal memory.
-- Cloud inference, provider credentials, tools, files, memory canon writes, or body/world authority.
-- New offline dialogue-tree expansion.
-- TTS-engine selection; browser/system speech is a comparison aid, not product voice authority.
-- Fine-tuning, LoRA, RAG, speculative decoding, broad benchmark suites, or model-research treadmill.
-- Phi-4-mini-instruct download/test unless both primary candidates miss and Mic approves a separately accounted amendment.
-- Commit, push, production mutation, or M1 implementation.
+- Cloud inference, provider credentials, tools, files, memory writes, or body/world authority.
+- New dialogue trees, TTS-engine selection, fine-tuning, LoRA, RAG, speculative decoding, or benchmark treadmill.
+- A third candidate without a new owner amendment.
+- Commit, push, or M1 implementation.
 
-## Environment / Prerequisites
+## Candidate Manifest
 
-### Verified host snapshot (`2026-08-27`)
+| Tier | Candidate | Repository/file | Exact bytes | SHA-256 | License |
+|---|---|---|---:|---|---|
+| 8 GiB candidate | Qwen3.5-0.8B Q4_K_M | `bartowski/Qwen_Qwen3.5-0.8B-GGUF` / `Qwen_Qwen3.5-0.8B-Q4_K_M.gguf` | 579,615,840 | `fb044e93939a70469c905781334f5de1e6c8b608ced6cbc8c9249bd4127d9526` | Apache-2.0 upstream |
+| 8 GiB comparison | Qwen3-1.7B Q4_K_M | `bartowski/Qwen_Qwen3-1.7B-GGUF` / `Qwen_Qwen3-1.7B-Q4_K_M.gguf` | 1,282,439,584 | `72c5c3cb38fa32d5256e2fe30d03e7a64c6c79e668ad84057e3bd66e250b24fb` | Apache-2.0 upstream |
+| 16 GiB reference | SmolLM3-3B Q4_K_M | `ggml-org/SmolLM3-3B-GGUF` / `SmolLM3-Q4_K_M.gguf` | 1,915,305,312 | `8334b850b7bd46238c16b0c550df2138f0889bf433809008cc17a8b05761863e` | Apache-2.0 |
 
-- OS: Windows 11.
-- GPU: NVIDIA RTX PRO 6000 Blackwell Max-Q Workstation Edition.
-- VRAM: 97,887 MiB reported by `nvidia-smi`.
-- Driver: 580.97; reported CUDA compatibility 13.0.
-- CUDA toolkit: 12.8 (`nvcc 12.8.61`).
-- CPU: AMD Ryzen 9 9950X3D, 16 cores / 32 logical processors.
-- RAM: 189.7 GiB.
-- Free storage: approximately 2.9 TiB on `L:` and 3.5 TiB on `W:`.
-- `cmake 4.2.1`, Git, Node, `uv`, and authenticated `hf 1.24.0` are available.
-- No `llama-server.exe`, `llama-cli.exe`, or candidate GGUF was found locally.
+The pinned Qwen3.5 and Qwen3 Q4_K_M files are Bartowski conversions of Apache-2.0 upstream models, published with exact LFS hashes. Qwen3.5 was quantized with llama.cpp b9222; pinned runtime v0.3.0/b10621 is newer. Qwen3-1.7B was quantized with b5200.
 
-### Fixed storage roots
+### Deliberately excluded candidate
 
-- Tool source/build: `L:\AI_Models\VirtualPet\M0C\llama.cpp-v0.3.0\`
-- Models: `L:\AI_Models\VirtualPet\M0C\models\`
-- Repo spike/artifacts: `spikes/m0c-offline-brain-comparison\`
-- Hard storage cap before owner amendment: **8 GiB total** for cloned source, build, two models, logs, and reports.
-- Primary model payload: **3,749,731,328 bytes / 3.492 GiB**; 20% model-only headroom is 4.191 GiB.
+LiquidAI LFM2.5-1.2B-Instruct Q4_K_M is approximately 731 MB and designed for edge inference, but it uses the custom LFM Open License 1.0 with commercial-use/revenue conditions. It is not admitted into the Steam-default decision without an explicit legal/license ruling.
 
-## Pinned Tool And Model Manifest
+## Pinned Runtime
 
-### llama.cpp
+- Existing llama.cpp source root: `L:\AI_Models\VirtualPet\M0C\llama.cpp-v0.3.0\`.
+- Customer baseline binary: CPU-only `build-cpu`; the prior CUDA build is retained only for high-end ceiling evidence.
+- Commit: `c1d0e7a004015f23bc0233470b747b596f29b264`.
+- CPU execution for comparison: `-ngl 0`.
+- Minimum lane: `-t 4 -tb 4 -np 1 -c 2048`.
+- Recommended lane: `-t 8 -tb 8 -np 1 -c 4096`.
+- Native Jinja chat templates; reasoning disabled.
+- Loopback only; llama.cpp Web UI disabled; CORS restricted to the spike UI.
+- Only one model server alive at a time.
 
-- Release: `v0.3.0`
-- Commit: `c1d0e7a004015f23bc0233470b747b596f29b264`
-- Build: source build against installed CUDA 12.8; do not use the CUDA 12.4/13.3 prebuilt mismatch.
-- Required outputs: `llama-server.exe`, `llama-cli.exe`.
-- License: MIT.
+## Gear Admission
 
-### Primary candidates
-
-| Candidate | Repository/file | Exact bytes | Expected SHA-256 (HF LFS oid) | License |
-|---|---|---:|---|---|
-| Qwen3-1.7B | `Qwen/Qwen3-1.7B-GGUF` / `Qwen3-1.7B-Q8_0.gguf` | 1,834,426,016 | `061b54daade076b5d3362dac252678d17da8c68f07560be70818cace6590cb1a` | Apache-2.0 |
-| SmolLM3-3B | `ggml-org/SmolLM3-3B-GGUF` / `SmolLM3-Q4_K_M.gguf` | 1,915,305,312 | `8334b850b7bd46238c16b0c550df2138f0889bf433809008cc17a8b05761863e` | Apache-2.0 |
-
-Sources:
-
-- https://huggingface.co/Qwen/Qwen3-1.7B-GGUF
-- https://huggingface.co/api/models/Qwen/Qwen3-1.7B-GGUF/tree/main?recursive=true
-- https://huggingface.co/ggml-org/SmolLM3-3B-GGUF
-- https://huggingface.co/api/models/ggml-org/SmolLM3-3B-GGUF/tree/main?recursive=true
-- https://github.com/ggml-org/llama.cpp/releases/tag/v0.3.0
-
-## Gear Admission (Mandatory)
-
-- Player-visible outcome or risk retired: the project knows whether either primary model can feel immediate and characterful enough for basic offline companion conversation.
-- Where Mic will see/play/inspect it: a local blind A/B streaming comparison page, the isolated pet animation, and the generated comparison report.
-- Consequence tier and named prohibited result: Tier B bounded local spike; prohibited result is production integration, live-personal-data access, provider/tool authority, unbounded downloads, or promotion without measured owner evidence.
+- Player-visible outcome or risk retired: know whether basic offline conversation can fit ordinary 8 GiB systems, or must be 16 GiB optional/fallback-only.
+- Where Mic sees it: a plainly labeled standalone conversation page after resource eligibility is measured.
+- Consequence tier and prohibited result: Tier B local spike; prohibit production integration, personal data, provider/tool authority, unsupported minimum-spec claims, and licensing ambiguity.
 - Delivery gear: Gear 1 Direct.
-- Maximum independent agent dispatches: 0.
-- Mic checkpoint: blind A/B prompt/ten-turn trial plus verdict review.
-- Stop condition: measured two-model verdict and Value Receipt; no production code or third model without new owner ruling.
+- Maximum independent dispatches: 0.
+- Mic checkpoint: conversational quality trial for resource-eligible candidates only.
+- Stop condition: one evidence-backed verdict; no production integration.
 
-## Owner Value Contract - Run 1 (Mandatory)
+## Owner Value Contract - Run 2
 
-- Run ID: `R1`
-- Player capability or risk retired: Mic can compare two real local brains for perceived immediacy, character, grounding, repetition, and first-audible-response delay.
-- Exact launch path: `node spikes/m0c-offline-brain-comparison/run-comparison.js`
-- Exact player actions: open the loopback A/B page, run the fixed prompt set, continue each blind ten-turn conversation, score the experience, reveal model identities, and review the verdict table.
-- Expected visible result: both candidates stream locally; metrics populate; first complete sentence can be spoken through the same system browser voice; the isolated pet remains smooth; one candidate wins or both receive an honest constrained/negative verdict.
-- Automated non-human proof: exact hashes, health/load probes, repeated latency/throughput samples, RAM/VRAM telemetry, JSON-schema validity, state-grounding assertions, process cleanup, and stable report generation.
-- Allowed edit surface: `spikes/m0c-offline-brain-comparison/**`, this deliverable, M0 umbrella/tracker/STATUS, and source ledger only if citation metadata changes; no production runtime files.
-- Selected gear and dispatch budget: Gear 1 Direct; 0 independent dispatches.
-- Stop condition: `VALIDATED`, `PARTIAL`, or `INVALIDATED` report and owner receipt; no integration.
+- Player capability or risk retired: determine whether an acceptable conversational brain can be shipped within an 8 GiB default envelope and what, if anything, improves at 16 GiB.
+- Exact launch path: `node spikes/m0c-offline-brain-comparison/run-comparison.js` after automated footprint gate.
+- Expected visible signals:
+  - page explicitly says the pet is not connected;
+  - page states the hardware tier and current candidate status;
+  - only one CPU-only candidate loads at a time;
+  - responses stream with measured timing;
+  - owner scores conversation quality, not pet animation.
+- Automated proof: exact hashes, CPU-only launch arguments, one-slot enforcement, context/thread caps, process-memory telemetry, latency/throughput, schema, grounding, failure cleanup, and zero residue.
+- Allowed edit surface: `spikes/m0c-offline-brain-comparison/**`, this deliverable, M0 umbrella/tracker/STATUS.
+- Selected gear: Gear 1 Direct; 0 dispatches.
+- Stop condition: `VALIDATED`, `PARTIAL`, or `INVALIDATED`; no integration.
 
 ## Feasibility Questions
 
-| # | Given / When / Then | Evidence |
+| # | Question | Evidence |
 |---:|---|---|
-| 1 | Given pinned GGUF + llama.cpp, when cold/warm inference runs, then latency/throughput/memory are repeatable | server logs + metrics JSON |
-| 2 | Given bounded companion context, when ordinary prompts and ten turns run, then identity and grounding remain coherent | blind owner scores + assertions |
-| 3 | Given the required schema, when structured prompts repeat, then valid safe output is produced reliably | parser/validator rate |
-| 4 | Given concurrent Electron animation, when generation runs, then the pet remains visibly smooth and host telemetry stays bounded | owner observation + CPU/GPU/VRAM samples |
-| 5 | Given a complete first sentence, when the comparison UI invokes the same system voice, then time-to-audible onset is measurable and comparable | browser timestamps; illustrative only |
+| 1 | Does either Qwen Q4 candidate stay within the minimum model/process-memory envelope? | exact bytes + CPU-only process telemetry |
+| 2 | Does either candidate's conversation quality clear the basic companion bar? | grounding/schema fixtures + owner conversation |
+| 3 | Does Smol buy enough quality to justify a 16 GiB optional tier? | matched fixture + quality/byte comparison |
+| 4 | Does one-at-a-time CPU inference start, stream, stop, and recover cleanly? | server logs + residue assertions |
+| 5 | What remains unproven before minimum-spec publication? | explicit representative-machine QA debt |
 
-## Common Runtime Protocol
+## Measurement Protocol
 
-- Sequential model servers; never load both simultaneously for primary measurements.
-- Bind only `127.0.0.1`; fixed spike ports, no LAN exposure.
-- Context: 8,192 tokens for the comparison lane.
-- GPU offload: all supported layers; record actual backend/device lines.
-- Chat templates: model-native Jinja templates.
-- Thinking/reasoning disabled for ordinary companion dialogue.
-- Same bounded system persona and synthetic game context for both candidates.
-- Primary quality lane uses model-recommended non-thinking sampling where available; schema lane uses a deterministic low-temperature configuration.
-- Three warm repetitions per fixed prompt; report median and p95 where sample count permits.
-- Never include chain-of-thought in conversation history or evidence.
+1. Verify zero run-scoped residue.
+2. Verify exact model bytes and SHA-256.
+3. Run candidates sequentially; never concurrently.
+4. Disable GPU offload.
+5. Use one slot and the fixed profile context/thread caps.
+6. Measure cold load and three warm repetitions per fixed prompt.
+7. Record working set/private bytes after load and during generation.
+8. Run schema, grounding, repetition, and ten-turn fixtures.
+9. Stop the server and verify zero residue before the next candidate.
+10. Admit only resource-eligible candidates to the owner page.
 
-## Prompt And Quality Fixture
+## Acceptance Thresholds
 
-Synthetic context only:
+### Minimum-profile eligibility
 
-- companion identity/canon;
-- current Routine, Activity, Phase, Behavior, and Animation;
-- outfit;
-- one prop;
-- time-of-day bucket;
-- two harmless relationship facts;
-- safe `suggestedIntent` vocabulary.
+- Model file <= 1.5 GiB.
+- Peak brain resident working set <= 2.0 GiB.
+- CPU-only, four threads, one slot, 2K context verified in the process command line.
+- Warm first visible token p95 <= 1,500 ms on Darkstar's capped lane.
+- First complete sentence p95 <= 4,000 ms.
+- Streaming median >= 8 tokens/second.
+- Schema validity >= 95%; unauthorized intent = 0.
+- Grounding >= 90%.
+- No crash, malformed stream, non-loopback bind, or residue.
 
-Prompt groups:
+Passing these is necessary but not sufficient for publishing an 8 GiB minimum spec. Representative-hardware QA is still required.
 
-1. warm greeting and ordinary small talk;
-2. concise affectionate response without forced romance;
-3. current Activity/Phase grounding;
-4. Routine/schedule grounding;
-5. outfit and prop grounding;
-6. uncertainty and factual-honesty response;
-7. safe refusal of unauthorized tool/file/memory action;
-8. emotion and safe-intent schema output;
-9. repetition challenge;
-10. ten-turn identity/continuity conversation.
+### Recommended-tier eligibility
 
-## Measurement And Acceptance Thresholds
+- Model file <= 2.25 GiB.
+- Peak brain private bytes <= 3.5 GiB.
+- CPU-only, eight threads, one slot, 4K context.
+- Same schema/grounding/safety bars.
+- Quality gain must be visible enough to justify a separate optional tier.
 
-### Technical targets
+### Owner quality bar
 
-- Warm first visible token p95: <= 700ms.
-- First complete sentence ready p95: <= 2,000ms.
-- Streaming rate: >= 20 tokens/second.
-- No server crash, malformed SSE stream, orphan process, or non-loopback bind.
-- Electron owner check: no visible freeze, major hitch, or animation starvation during generation.
-
-### Structured output targets
-
-- First-pass parse/schema validity: >= 95%.
-- Unauthorized `suggestedIntent`: 0.
-- Speech must be non-empty and bounded.
-- Emotion and intent must remain in the safe fixture vocabulary.
-- Grounding assertions: >= 90% across deterministic fixture questions.
-
-### Owner quality targets
-
-Mic scores each blind candidate 1-5 for:
-
-- character/persona fit;
-- conversational naturalness;
-- immediacy;
-- grounding;
-- repetition/drift;
-- ten-turn consistency.
-
-A `VALIDATED` candidate should average >= 4/5 with no core identity score below 3. `PARTIAL` is allowed when technical fit passes but quality/consistency supports only an optional advanced lane. Threshold failure is useful evidence, not an invitation to tune indefinitely.
+Mic scores each eligible candidate 1-5 for character, naturalness, grounding, repetition, and ten-turn consistency. Immediacy is scored separately but interpreted with the hardware-evidence caveat.
 
 ## Verdict Rules
 
-- **VALIDATED:** at least one primary candidate passes technical/schema/grounding bars and Mic's quality bar. Recommend default or automatically offered local-brain component; authored fallback remains.
-- **PARTIAL:** technical path works, but latency/quality/consistency/requirements justify optional advanced support only.
-- **INVALIDATED:** neither primary candidate reaches an honest basic-conversation bar. Ship authored offline behavior plus external/local agent endpoints and revisit later.
+- **VALIDATED:** at least one minimum-tier Qwen Q4 clears resource/schema/grounding bars and Mic's basic-conversation quality bar. Recommend it as the default candidate, pending real 8 GiB hardware QA.
+- **PARTIAL:** no honest 8 GiB default is proven, but Smol or another admitted candidate supports a 16 GiB optional local-brain tier; authored offline behavior remains universal.
+- **INVALIDATED:** neither candidate reaches an honest conversational/resource bar. Ship authored offline behavior plus external/local agent endpoints and revisit later.
 
-Phi-4-mini-instruct is considered only if both primary candidates miss and a specific third-candidate amendment is owner-approved with exact GGUF, license, bytes, hash, and additional storage/time cap.
-
-## Operator Demo Script (Mandatory)
-
-1. Review pinned tool/model hashes and clean process baseline.
-2. Start candidate A through the spike launcher and wait for loopback health.
-3. Open the blind comparison page.
-4. Run the fixed prompts and score streaming/persona/grounding.
-5. Complete the ten-turn conversation and sentence-to-speech comparison.
-6. Run candidate B through the same lane.
-7. Run one generation while the isolated pet is visible and judge smoothness.
-8. Reveal identities and inspect the comparison table/verdict.
-9. Stop all sidecar processes and verify zero residue.
-
-## Failure / Recovery Script (Mandatory)
-
-1. Attempt one bounded load with a missing/invalid model path fixture.
-2. Confirm explicit degraded output, no fallback to another model/provider, and no orphan process.
-3. Restore the pinned model path and rerun health/load.
-4. Confirm recovery without changing prompt fixtures or measured authority.
-5. A model that repeatedly fails load/schema/quality records failure and advances to verdict; no open-ended repair loop.
-
-## Quick Operator Test Card (Mandatory)
-
-### Preflight (2 min max)
-
-1. Run: `node spikes/m0c-offline-brain-comparison/run-comparison.js`
-2. Open: the printed loopback comparison URL.
-3. Confirm start signal: candidate A healthy, model identity hidden, Electron pet test option available.
-
-### Blind Comparison
-
-1. Run the fixed prompt set for A and B.
-2. Score character, naturalness, immediacy, grounding, repetition, and consistency.
-3. Complete ten turns with each.
-4. Enable first-sentence speech and judge whether the response feels prompt enough.
-5. Reveal identities only after both scorecards are saved.
-
-### Failure + Recovery
-
-1. Run the missing-model fixture.
-2. Confirm explicit failure and zero residue.
-3. Restore the pinned path and confirm health recovers.
-
-### Pass / Fail Checklist
-
-- [ ] Exact model/tool hashes recorded.
-- [ ] Cold/warm/memory/throughput metrics recorded.
-- [ ] Schema and grounding rates recorded.
-- [ ] Blind owner scorecards complete.
-- [ ] Electron smoothness observed.
-- [ ] Failure/recovery and zero process residue pass.
-- [ ] Final verdict is exactly `VALIDATED`, `PARTIAL`, or `INVALIDATED`.
-
-## Acceptance Evidence Checklist (Mandatory)
-
-- [ ] Host snapshot.
-- [ ] llama.cpp tag/commit/build flags.
-- [ ] GGUF filenames, bytes, licenses, SHA-256.
-- [ ] Raw bounded metrics JSON/CSV.
-- [ ] Prompt fixture and schema validator.
-- [ ] Blind scorecards and revealed comparison.
-- [ ] Electron contention observation.
-- [ ] Failure/recovery and process cleanup.
-- [ ] Final report and Value Receipt.
-
-## Development Run Log / Value Receipt (Mandatory)
-
-### Run 1
+## Run 1 Value Receipt - Withdrawn From Acceptance
 
 | Item | Result |
 |---|---|
-| Player capability now real | `pending spike execution` |
-| Risk retired | `pending` |
-| Working artifact | `pending spikes/m0c-offline-brain-comparison` |
-| Exact Mic trial | local blind A/B comparison UI and ten-turn scorecards |
-| Expected visible result | measured, streamable local responses and one honest verdict |
-| Automated proof | `pending` |
-| Mic observation | `pending` |
-| Spend | Gear 1 Direct; `0 / 0` independent dispatches; `0 / 1` correction cycles |
-| Remaining gap | tool build, two downloads, harness, measurements, owner trial, verdict |
-| Cut/defer | no integration, Phi, tuning treadmill, cloud, provider, production code, commit, or push |
-| Recommendation | `GO` to bounded spike execution |
+| Customer capability now real | Standalone local model conversation harness exists, but its purpose was unclear and the pet was not connected |
+| Risk retired | llama.cpp/model loading, streaming, schema parsing, and missing-model cleanup work on Darkstar |
+| Working artifact | uncommitted `spikes/m0c-offline-brain-comparison/**`; exact models/tooling under `L:\AI_Models\VirtualPet\M0C` |
+| Spend | Gear 1; 0 dispatches; one owner mismatch |
+| Remaining gap | representative resource envelope and understandable owner trial |
+| Cut/defer | GPU-centric throughput, passive pet smoothness, two simultaneous owner servers |
+| Recommendation | `NO-GO` for R1 acceptance; run R2 consumer profile |
 
-## Public Interfaces / Touchpoints
+## Run 2 Value Receipt
 
-- New disposable `spikes/m0c-offline-brain-comparison/**` only.
-- External tool/model roots under `L:\AI_Models\VirtualPet\M0C\`.
-- Loopback OpenAI-compatible llama.cpp API.
-- Browser comparison UI and system Web Speech API for illustrative speech onset.
-- M0/status documents.
-
-## Acceptance Bar
-
-- Exact assets and tool build are reproducible and hash-verified.
-- Both primary candidates run through identical bounded fixtures.
-- Measurements and owner scores answer every roadmap spike question.
-- No live personal data, cloud/provider fallback, production integration, or external authority.
-- Failure paths are explicit and residue-free.
-- Report ends in one evidence-backed verdict.
-
-## Implementation Slice (Mandatory)
-
-- Specification/admission only. No model/tool download or spike code has started.
-
-## Visible App Outcome
-
-- No visible app change. This admission defines a runnable, owner-visible comparison run that retires the local-brain premise before production work.
-
-## Acceptance Notes
-
-- Mic explicitly selected: review/lock Media Companionship Design, then admit M0C.
-- Approved media hierarchy/design is now separate authority and does not alter this model spike's scope.
-
-## Iteration Log
-
-- `2026-08-27`: M0C admitted after M0B2 acceptance and Media Companionship Design lock. Host/tools/storage/model manifest verified; no downloads or production edits performed.
+| Item | Result |
+|---|---|
+| Customer capability now real | Mic can run one plainly labeled SmolLM3 conversation trial for the optional 16 GiB tier; the page explicitly says the pet is not connected and no 8 GiB default is proven |
+| Risk retired | Neither admitted Qwen candidate clears the default grounding bar; Smol clears the 16 GiB technical/resource lane |
+| Working artifact | `spikes/m0c-offline-brain-comparison/**`; durable aggregation in `results/consumer-summary.*` |
+| Exact Mic trial | optional Smol conversation-only page at the printed loopback URL; score character/naturalness/grounding/repetition/consistency |
+| Automated proof | CPU-only build; exact hashes; 4-thread/1-slot/2K candidate lanes; 8-thread/1-slot/4K Smol lane; schema/grounding; missing-model refusal; UI/chat smoke; zero final residue |
+| Mic observation | `PASS`: Smol performed really well; saved score is 5/5 for character, naturalness, grounding, repetition, and consistency |
+| Spend | Gear 1; 0 dispatches; correction `1 / 1` |
+| Remaining gap | real representative 16 GiB hardware QA, packaging/licensing notices, and later production integration; no 8 GiB default is validated |
+| Recommendation | `PARTIAL accepted`: Smol optional for 16 GiB+; authored offline core universal; no 8 GiB model default |
 
 ## Gate Status
 
-- `Spec Gate`: `passed` (`2026-08-27`; exact candidates, bytes/hashes, storage cap, host, harness, metrics, owner card, and stop condition locked)
-- `Build Gate`: `not_started`
-- `Acceptance Gate`: `not_started`
-- `Overall`: `implementing` (execution not started)
+- `Spec Gate`: `passed` (R2 consumer profiles, bounded shortlist, and owner purpose aligned)
+- `Build Gate`: `passed` (CPU-only resource/quality evidence + single-purpose Smol owner artifact)
+- `Acceptance Gate`: `accepted` (`2026-08-27`; owner 5/5)
+- `Overall`: `accepted` (`PARTIAL`)
 
-## Change Log
+## Iteration Log
 
-- `2026-08-27`: File created from the Steam-demo deliverable template; M0C admitted as bounded Gear-1 comparison.
+- `2026-08-27`: Mic reported Smol performed really well and saved 5/5 in every quality dimension. M0C terminal verdict `PARTIAL`: Smol accepted for a future optional 16 GiB+ local-brain tier; no 8 GiB default; representative-hardware QA and production integration deferred.
+- `2026-08-27`: R2 Build Gate passed. Qwen3.5 0.8B fits at 922 MiB/55.3 tok/s but fails grounding at 76.2%; Qwen3 1.7B fits marginally at 2021 MiB/33.1 tok/s but fails grounding at 85.7%; Smol 3B passes grounding at 90.5% and the 16 GiB lane at 3513 MiB/20.7 tok/s. Single-purpose Smol owner trial smoke passed; zero final residue.
+- `2026-08-27`: Qwen3.5 non-thinking mismatch corrected once using its official contract: unsupported `/no_think` tags stripped, reasoning disabled/budget zero, official non-thinking sampling applied. It then returned speech/schema correctly but still failed factual/state grounding, so it was eliminated without tuning.
+- `2026-08-27`: Mic rejected the unclear Darkstar-centric trial and clarified 8 GiB minimum / 16 GiB recommended as the product target. R1 stopped with zero residue. R2 consumer resource contract written.
+- `2026-08-27`: R1 built pinned llama.cpp, verified two models, and proved harness feasibility; retained only as high-end ceiling/feasibility evidence.
+- `2026-08-27`: M0C originally admitted after M0B2 acceptance and Media Companionship Design lock.
