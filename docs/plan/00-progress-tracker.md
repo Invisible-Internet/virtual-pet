@@ -36,28 +36,18 @@ Historical v1 deliverables keep their original wording and remain archived histo
   - Mic ran the required cards, visible/recovery behavior passed, and gave GO
 
 ## Current Deliverable
-- Current Deliverable: `steam-demo-m0-truth-before-production`
+- Current Deliverable: `steam-demo-m1-product-kernel`
 - Workflow State: `accepted`
-- Current Status: `accepted` (Milestone 0 terminal)
-- Last Completed Deliverable: `steam-demo-m0-truth-before-production`
-- Active M0 Sub-item: `none` (M0C accepted `PARTIAL`)
-- Next Detailed Target: M1 Product Kernel Spec Gate
-- Next Queued Target: `steam-demo-m1-product-kernel`
+- Current Status: `accepted` (`2026-08-28`; all three M1 runs owner-accepted)
+- Last Completed Deliverable: `steam-demo-m1-product-kernel`
+- Active M1 Run: none; M1 is terminal accepted
+- Next Detailed Target: specify M2 Core Day in a fresh session, including its Owner Value Contract, Gear admission, exact runtime demo, and stop condition
+- Next Queued Target: first M2 implementation slice only after the M2 Spec Gate passes
 - Current Gate State:
-  - `M0A Spec Gate`: `passed`
-  - `M0A Build Gate`: `passed_by_owner_override`
-  - `M0A Acceptance Gate`: `accepted`
-  - `M0B Spec Gate`: `passed`
-  - `M0B Build Gate`: `passed`
-  - `M0B Acceptance Gate`: `parked`
-  - `M0B2 Spec Gate`: `passed`
-  - `M0B2 Build Gate`: `passed_by_owner_exception`
-  - `M0B2 Acceptance Gate`: `accepted`
-  - `M0C Spec Gate`: `passed` (R2)
-  - `M0C Build Gate`: `passed` (R2)
-  - `M0C Acceptance Gate`: `accepted` (`PARTIAL`)
-  - `M0 umbrella Spec Gate`: `passed`
-  - `M0 umbrella Acceptance Gate`: `accepted`
+  - `M0 Acceptance Gate`: `accepted` (`74ca18f`)
+  - `M1 Spec Gate`: `passed`
+  - `M1 Build Gate`: `passed` (`2026-08-28`; all three runs runnable, M1 source frozen)
+  - `M1 Acceptance Gate`: `accepted` (`2026-08-28`; Mic reported `GO` on the final card)
 
 ## Approved Steam Demo Roadmap
 Execution order is now the approved [`One Day With Her` roadmap](./00-steam-demo-roadmap.md):
@@ -81,19 +71,51 @@ The former families 11-15 order remains in [`11-15-post-v1-roadmap-rough-in.md`]
 6. Pass `Spec Gate` before implementation begins.
 
 ## Next 3 Actions
-1. Commit the terminal M0 evidence and status checkpoint.
-2. Create/admit the M1 Product Kernel deliverable.
-3. Preserve Smol as optional 16 GiB+ Mind work with representative-hardware QA before release.
+1. Preserve M1 as the accepted product-kernel baseline; do not reopen its deferred production/app work implicitly.
+2. Begin M2 Core Day specification in a fresh project session and select its proportional delivery gear before source edits.
+3. Pass the M2 Spec Gate with one exact player-visible runtime slice and Mic checkpoint before admitting implementation.
 
 ## Blockers
-- Milestone 0 has no open blocker; all sub-items are terminal.
-- M0A has no open gate; it is accepted with explicit nonblocking debt.
-- Nonblocking debt: literal missing-PID fixture and exact expected-root assertion.
-- M0B is terminally parked: default isolated launch disables local media sensing, so its owner trial could not enter media watch.
-- M0B2 is the separately admitted bounded fix; it cannot reopen 14b tuning or external provider authority.
-- M0C is terminal `PARTIAL`: no 8 GiB default; Smol accepted as optional 16 GiB+ candidate. M1 is unblocked but not admitted.
+- M1-R3 and milestone M1 are terminal accepted with no remaining milestone blocker.
+- M2 Core Day is not yet admitted: its detailed contract, Gear choice, allowed edit surface, and Spec Gate are still required.
+- M1's deferred production wiring is input to M2 planning, not authorization for unbounded `main.js` or renderer work.
+- M0 retained debt remains nonblocking and must not enter M2 implicitly.
 
 ## Last Session Summary
+- `2026-08-28` M1-R3 owner acceptance / milestone M1 closure:
+  - Mic explicitly reported `GO` on the exact M1-R3 happy/failure card; no command transcript was pasted, so the receipt preserves that owner ruling separately from the recorded automated happy, invalid, repeat, full-check, acceptance, hash, and scope evidence;
+  - M1-R3 and milestone M1 are terminal accepted; no production app/runtime integration or visible app change was added during acceptance;
+  - M2 Core Day remains unstarted and unadmitted pending a fresh detailed contract and Spec Gate.
+- `2026-08-28` M1-R3 Content Pack + combined source freeze:
+  - added parsed-data-only Content Pack v1 validation/runtime plus a complete first-party fixture covering outfits, props/anchors, animation bindings, items, routines, dialogue, persona, and voice metadata;
+  - strict compatibility, contained relative paths, unique IDs, bounded sections, routine references, clone safety, and idempotent load/unload are deterministic; malformed compatibility, traversal, and executable fields fail closed with zero records;
+  - default `--verify` now runs the complete kernel and ends `M1-R3 COMBINED KERNEL PASS`; invalid combined mode refuses 10/10 with pack residue 0; all accepted R1/R2 modes remain green;
+  - `npm run check`, acceptance `30/30`, unchanged canonical hashes, two fresh combined runs, exact changed-path allowlist `17/17`, and `git diff --check` passed;
+  - no visible app/runtime change; Mic checkpoint pending and M2 remains unstarted/unadmitted.
+- `2026-08-28` M1-R2 owner acceptance / M1-R3 admission:
+  - Mic ran the happy Mind/World owner preview, observed `M1-R2 MIND + WORLD PASS`, and explicitly reported `GO to close M1-R2`;
+  - Run 2 closed on that owner ruling plus the recorded automated 3/3 invalid-fixture proof;
+  - M1-R3 is admitted at Gear 1 under its existing Content Pack v1 + combined kernel contract; no Run 3 source work started;
+  - no visible app/runtime change; start Run 3 in a fresh session and stop for Mic before M2.
+- `2026-08-28` M1-R2 Mind + World Build Gate:
+  - added a deterministic provider-independent stub Mind with cloned health/capability metadata, stable conversation identity, scheduler-order-safe streaming, completed progress, strict three-field suggestion validation, and cancellation with zero late events;
+  - added 17 bounded `authority=fact` World event schemas spanning touch, pickup/drag/release, item, activity, media/music/context, and routine interruption/resume families;
+  - happy `--mind-world --verify` preview passed deterministic repeat with three chunks and a 17-row fact table; invalid fixtures refused unsafe Mind intent, unknown World type, and malformed payload 3/3;
+  - M1-R1 happy/invalid preview regressions remain green; `npm run check` passed syntax, contracts, layout, and 15-state assets; changed-path allowlist passed;
+  - no production app/runtime integration or visible app change; Mic checkpoint pending and M1-R3 unadmitted.
+- `2026-08-28` M1-R1 clock + agenda Build Gate:
+  - added injected normal/preview clock with pause/resume, rate, and manual advance;
+  - added seed-stable fixed/flexible daily agenda plus all seven lifecycle states and four soft-priority hold facts;
+  - happy preview passed with 17 deterministic transitions across 60 simulated seconds; invalid fixture refused 4/4 cases without partial mutation;
+  - `npm run check` passed including new syntax/contracts, layout, and 15-state asset validation;
+  - no production app/runtime wiring or visible app change;
+  - Mic ran the PowerShell-compatible happy and invalid-fixture commands and reported `Looks good!`; Run 1 accepted and M1-R2 admitted.
+- `2026-08-27` M0 checkpoint + M1 admission:
+  - M0 committed at `74ca18f`; clean worktree before admission;
+  - M1 Gear 1, dispatches 0, one correction maximum;
+  - three vertical runs: clock/agenda, Mind/World, pack/combined preview;
+  - pure/new module surface only; no app/provider/model/save wiring;
+  - M1 Spec Gate passed; Run 1 not started; no visible app change.
 - `2026-08-27` M0C/M0 final acceptance:
   - Mic scored Smol 5/5 for character, naturalness, grounding, repetition, and consistency;
   - M0C verdict `PARTIAL`: optional 16 GiB+ Smol brain, no 8 GiB default;

@@ -208,6 +208,8 @@ Use a standalone MIT-licensed `llama.cpp` sidecar exposing a loopback OpenAI-com
 
 Create only the small authority boundaries required by the product vision. Do not refactor the entire app and do not add a general-purpose game framework.
 
+**Detailed contract:** [`steam-demo-m1-product-kernel.md`](./steam-demo-m1-product-kernel.md)
+
 ## Required contracts
 
 ### Simulation clock

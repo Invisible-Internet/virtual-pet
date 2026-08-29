@@ -1,0 +1,91 @@
+{
+  "schemaVersion": "1.0",
+  "id": "m1-kernel-fixture",
+  "name": "M1 Kernel Fixture",
+  "version": "1.0.0",
+  "compatibility": {
+    "contentPackApi": "1.0",
+    "minimumAppVersion": "0.0.1",
+    "unknownFields": "reject"
+  },
+  "outfits": [
+    {
+      "id": "core-day",
+      "name": "Core Day Outfit",
+      "assetPath": "outfits/core-day/outfit.json"
+    }
+  ],
+  "props": [
+    {
+      "id": "desk-easel",
+      "name": "Desktop Easel",
+      "assetPath": "props/desk-easel/prop.json",
+      "anchors": [
+        {
+          "id": "companion-use",
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      ]
+    }
+  ],
+  "animationBindings": [
+    {
+      "stateId": "Idle",
+      "clipId": "idle-ready",
+      "assetPath": "animations/idle-ready.json"
+    },
+    {
+      "stateId": "Sketch",
+      "clipId": "sketch-loop",
+      "assetPath": "animations/sketch-loop.json"
+    }
+  ],
+  "items": [
+    {
+      "id": "tea-cup",
+      "name": "Tea Cup",
+      "kind": "food",
+      "consumable": true,
+      "assetPath": "items/tea-cup/item.json"
+    }
+  ],
+  "routineTemplates": [
+    {
+      "id": "quiet-sketching",
+      "name": "Quiet Sketching",
+      "activityId": "sketching",
+      "interruptionPolicy": "resume",
+      "requiredPropIds": [
+        "desk-easel"
+      ],
+      "animationStateIds": [
+        "Sketch"
+      ],
+      "dialogueFragmentIds": [
+        "sketching-start"
+      ]
+    }
+  ],
+  "dialogueFragments": [
+    {
+      "id": "sketching-start",
+      "text": "I might sketch for a little while."
+    }
+  ],
+  "personaFragments": [
+    {
+      "id": "quiet-maker",
+      "text": "She enjoys making small things while the desktop is calm."
+    }
+  ],
+  "voiceProfiles": [
+    {
+      "id": "default-soft",
+      "locale": "en-US",
+      "ttsVoice": "fixture-soft",
+      "style": "warm and unhurried"
+    }
+  ]
+}

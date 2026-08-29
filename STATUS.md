@@ -6,29 +6,19 @@
 > proportional workflow; this file alone owns current state.
 
 ## Current Deliverable
-- `steam-demo-m0-truth-before-production`
-- Workflow State: `accepted` (Milestone 0 terminal; M1 not yet admitted)
+- `steam-demo-m1-product-kernel`
+- Workflow State: `accepted` (`2026-08-28`; all three runs owner-accepted)
 - Product Authority: `docs/plan/00-product-vision.md`
 - Steam Demo Roadmap: `docs/plan/00-steam-demo-roadmap.md`
-- Last Completed Deliverable: `steam-demo-m0-truth-before-production` (accepted 2026-08-27)
-- Active M0 Sub-item: `none` (M0C accepted `PARTIAL`)
+- Last Completed Deliverable: `steam-demo-m1-product-kernel` (accepted 2026-08-28)
+- Active M1 Run: none; milestone M1 is terminal accepted
 
-## Gate Status (`steam-demo-m0-truth-before-production`)
-- `M0A Spec Gate`: `passed` (`2026-08-26`; plan v2 exact surface)
-- `M0 umbrella Spec Gate`: `passed`
-- `M0 umbrella Acceptance Gate`: `accepted` (`2026-08-27`; all three truths terminal)
-- `M0A Build Gate`: `passed_by_owner_override` (`2026-08-26`; 0 P0/P1; test-only P2 logged)
-- `M0A Acceptance Gate`: `accepted` (`2026-08-27`; GO with UX debt)
-- `M0B Spec Gate`: `passed` (`2026-08-27`; zero dispatches, one field test)
-- `M0B Build Gate`: `passed` (`2026-08-27`; exact ramp + full regression)
-- `M0B Acceptance Gate`: `parked` (`2026-08-27`; terminal owner disposition)
-- `M0B2 Spec Gate`: `passed` (`2026-08-27`; owner re-scope, Gear 2)
-- `M0B2 Build Gate`: `passed_by_owner_exception` (`2026-08-27`; full proof green)
-- `M0B2 Acceptance Gate`: `accepted` (`2026-08-27`; `GO M0B2`)
-- `M0C Spec Gate`: `passed` (`2026-08-27`; consumer R2)
-- `M0C Build Gate`: `passed` (`2026-08-27`; CPU resource/quality lanes + owner artifact)
-- `M0C Acceptance Gate`: `accepted` (`2026-08-27`; `PARTIAL`, Smol owner 5/5)
-- Mic re-scoped the now-settled M0A boundary to Gear 2: Primea direct build plus one fresh final focused review. Product edits are authorized only on plan v2's exact surface. M0B/M0C remain Gear-1 direct work.
+## Gate Status (`steam-demo-m1-product-kernel`)
+- `M0 Acceptance Gate`: `accepted` (`2026-08-27`; checkpoint `74ca18f`)
+- `M1 Spec Gate`: `passed` (`2026-08-27`; three exact runnable kernel runs)
+- `M1 Build Gate`: `passed` (`2026-08-28`; all three runs runnable, M1 source frozen)
+- `M1 Acceptance Gate`: `accepted` (`2026-08-28`; Mic reported `GO` on the final card)
+- Delivery: Gear 1 Direct; dispatches `0 / 0`; correction `0 / 1`.
 
 ## Approved Product Direction (`2026-08-25`)
 **A living AI companion for your desktop**, built as five reinforcing layers:
@@ -42,7 +32,55 @@
 The Steam demo container is **One Day With Her**. Normal play follows real local time; deterministic accelerated preview/test mode proves the full day.
 
 ## Current Build Outcome
-**Milestone 0 accepted** — M0A isolation accepted with UX debt; M0B parked; M0B2 YouTube media pause/resume accepted; M0C verdict `PARTIAL`. No 8 GiB model default is validated. SmolLM3-3B Q4_K_M passes the 16 GiB CPU lane and Mic scored it 5/5 across all five quality dimensions, so it is approved as a future optional 16 GiB+ local brain. Authored offline behavior remains universal. Representative hardware QA, packaging, and production integration remain later gates. All M0C processes are stopped; residue is zero.
+**M1 Product Kernel accepted** — Mic reported `GO` on the final M1-R3 card, closing all three runs and milestone M1. One parsed-data-only pack validates all eight declarative sections, loads exactly once, and unloads to zero records; the default combined preview executes every M1 contract and passes deterministic repeat, while its invalid lane refuses 10/10 malformed inputs with pack residue `0`. Full checks and acceptance `30/30` are green with canonical hashes unchanged and the exact 17-path M1 allowlist clean. No production app/runtime integration or visible app change occurred. M2 remains unstarted and unadmitted pending its own contract and Spec Gate.
+
+## M1-R1 Value Receipt (Accepted `2026-08-28`)
+
+| Item | Result |
+|---|---|
+| Player capability now real | Run one CLI command to inspect a complete accelerated clock/agenda lifecycle with fixed anchors, a seeded flexible routine, interruptions, recovery, skip, and completion |
+| Risk retired | New scheduler authority consumes injected time only; seeded selection is stable; holds have explicit priority; rejected hold input cannot partially mutate time/state |
+| Working artifact | `simulation-clock.js`, `life-scheduler.js`, two checks, and `scripts/run-m1-kernel-preview.js --clock-agenda` |
+| Exact Mic trial | `node scripts/run-m1-kernel-preview.js --clock-agenda --verify`, then repeat with `--fixture invalid` |
+| Expected visible result | `M1-R1 CLOCK + AGENDA PASS`, 17 transitions/all seven states; invalid run ends `INVALID FIXTURES PASS (4/4 refused)` |
+| Automated proof | Witnessed RED/GREEN; deterministic repeat `PASS`; invalid 4/4; `npm run check` exit `0` including M1 contracts, layout, and assets |
+| Mic observation | `pass` - both PowerShell-compatible commands ran; Mic reported `Looks good!` |
+| Spend | Gear 1; dispatches `0 / 0`; correction `0 / 1`; wall time/tokens not exposed |
+| Remaining gap | M1-R2 Mind/World and M1-R3 Content Pack/combined source freeze |
+| Cut/defer | No app, provider, save, model, pack, or polish wiring; no acceptance-matrix expansion in Run 1 |
+| Recommendation | `GO accepted`; M1-R1 terminal, M1-R2 admitted under its locked contract |
+
+## M1-R2 Value Receipt (Accepted `2026-08-28`)
+
+| Item | Result |
+|---|---|
+| Player capability now real | Run one CLI command to inspect ordered stub Mind streaming, safe advisory output, explicit cancellation, and the full normalized World fact vocabulary |
+| Risk retired | Mind output cannot escape the safe three-field suggestion vocabulary or claim state/file/memory/tool authority; all 17 World event types are bounded `authority=fact` envelopes with injected time/correlation identity |
+| Working artifact | `mind-connector.js`, `world-interaction-policy.js`, two checks, and `scripts/run-m1-kernel-preview.js --mind-world` |
+| Exact Mic trial | `node scripts/run-m1-kernel-preview.js --mind-world --verify`, then repeat with `--fixture invalid` |
+| Expected visible result | `M1-R2 MIND + WORLD PASS`; three chunks, validated `acknowledge` suggestion, completed progress, `approvalRequest=null`, cancellation `lateEvents=0`, 17 World facts; invalid run ends `3/3 refused` |
+| Automated proof | Witnessed RED/GREEN including scheduler-order regression; deterministic repeat `PASS`; invalid fixtures `3/3`; M1-R1 preview regression green; `npm run check` exit `0`; changed-path allowlist `PASS` |
+| Mic observation | `pass` - happy owner preview ended `M1-R2 MIND + WORLD PASS`; Mic explicitly reported `GO to close M1-R2`; automated invalid fixtures remained green at 3/3 refusals |
+| Spend | Gear 1; dispatches `0 / 0`; correction `0 / 1`; wall time/tokens not exposed |
+| Remaining gap | M1-R3 Content Pack v1 + combined source freeze |
+| Cut/defer | No provider/model/auth/approval/tool/memory/body/world mutation, app wiring, save, voice, or polish integration |
+| Recommendation | `GO accepted`; M1-R2 terminal, M1-R3 admitted under its locked contract |
+
+## M1-R3 Value Receipt (Accepted `2026-08-28`)
+
+| Item | Result |
+|---|---|
+| Player capability now real | Run one CLI command to inspect the complete M1 kernel: accelerated daily lifecycle, advisory/cancellable Mind stream, 17 fact-only World events, and Content Pack v1 load/unload |
+| Risk retired | Pack data is strictly bounded and non-executable: compatibility, relative paths, unique IDs, section shapes, and routine references validate before registry mutation; malformed/path/code-like inputs leave count `0` |
+| Working artifact | `content-pack-runtime.js`, complete fixture `config/content-packs/m1-kernel-fixture/pack.json`, deterministic check, and default combined `scripts/run-m1-kernel-preview.js --verify` |
+| Exact Mic trial | Run `node scripts/run-m1-kernel-preview.js --verify`, then repeat with `--fixture invalid` |
+| Expected visible result | Happy ends `M1-R3 COMBINED KERNEL PASS` with pack load `1`, unload/residue `0`; invalid ends `INVALID M1 FIXTURES PASS (10/10 refused)` with pack residue `0` |
+| Automated proof | Three witnessed RED/GREEN tracers; all R1/R2 regressions green; two fresh combined runs exit `0`; `npm run check` green; acceptance `30/30`; canonical hashes unchanged; changed-path allowlist `17/17`; `git diff --check` green |
+| Mic observation | `pass` - Mic explicitly reported `GO` on the exact happy/failure card; no command transcript was pasted, while the recorded automated happy, invalid, repeat, and source-freeze evidence remained green |
+| Spend | Gear 1; dispatches `0 / 0`; correction `0 / 1`; wall time/tokens not exposed |
+| Remaining gap | M1 is terminal; M2 Core Day remains unstarted/unadmitted pending its own detailed contract and Spec Gate |
+| Cut/defer | No app/provider/save wiring, real pack assets, discovery, player polish, public mods, DLC, or code plugins |
+| Recommendation | `GO accepted`; M1-R3 and milestone M1 are terminal, with M2 source work not started |
 
 ## Workflow Reset Value Receipt
 
@@ -117,9 +155,9 @@ The Steam demo container is **One Day With Her**. Normal play follows real local
 | Recommendation | `GO accepted`; M0A terminal, do not reopen for retained debt |
 
 ## Next 3 Actions
-1. Create a clean M0 terminal checkpoint commit.
-2. Admit M1 Product Kernel with a fresh Owner Value Contract and proportional gear.
-3. Carry Smol packaging/integration and representative 16 GiB QA as explicit later Mind/Talk-and-Voice work; do not make it the 8 GiB default.
+1. Preserve M1 as the accepted product-kernel baseline; do not reopen deferred wiring implicitly.
+2. Begin M2 Core Day specification in a fresh project session and select its delivery gear before source edits.
+3. Pass the M2 Spec Gate with one exact player-visible runtime slice and Mic checkpoint before admitting implementation.
 
 ## Open Items / Deferred
 - M0A UX debt: expose/discover `Run Reflection Now`; render locked integration controls with their actual disabled value instead of a contradictory Enabled face.
@@ -131,6 +169,13 @@ The Steam demo container is **One Day With Her**. Normal play follows real local
 - Cozy Home and Assistant Workday remain named future content packs after Core Day + Pool Day prove Content Pack v1.
 
 ## Changelog
+- `2026-08-28`: Mic reported `GO` on the exact M1-R3 card. Run 3 and milestone M1 are terminal accepted; no command transcript was pasted, so recorded automated proof remains separately attributed. M2 remains unstarted/unadmitted.
+- `2026-08-28`: M1-R3 Build Gate passed. Content Pack v1 and the combined M1 preview are source frozen; happy/repeat, 10/10 invalid refusal, full checks, acceptance `30/30`, canonical hash guard, and exact scope audit passed; no visible app change; Mic checkpoint pending.
+- `2026-08-28`: Mic reported `GO to close M1-R2` after the happy owner preview passed; Run 2 accepted and M1-R3 admitted without starting source work.
+- `2026-08-28`: M1-R2 Build Gate passed. Stub Mind streaming/cancellation and all 17 fact-only World events are runnable through `--mind-world`; invalid fixtures refused 3/3; full checks green; no visible app change; Mic checkpoint pending.
+- `2026-08-28`: Mic passed both M1-R1 owner commands and reported `Looks good!`; Run 1 accepted and M1-R2 admitted without starting source work.
+- `2026-08-28`: M1-R1 Build Gate passed. Clock/agenda preview delivered all seven lifecycle states in 17 deterministic transitions; invalid fixtures refused 4/4; `npm run check` passed; no visible app change; Mic checkpoint pending.
+- `2026-08-27`: M0 terminal checkpoint committed as `74ca18f`. M1 Product Kernel admitted at Gear 1 with three vertical owner-gated runs; Spec Gate passed; implementation not started.
 - `2026-08-27`: Mic scored Smol 5/5 across every quality dimension. M0C accepted `PARTIAL`; Milestone 0 terminal accepted. Smol is a future optional 16 GiB+ brain; no 8 GiB default.
 - `2026-08-27`: M0C R2 Build Gate passed. No 8 GiB candidate clears grounding; Smol clears the 16 GiB technical lane. Single-purpose optional-tier owner artifact smoke-tested; zero residue; owner decision pending.
 - `2026-08-27`: Mic rejected the unclear Darkstar-centric M0C trial and clarified the real target: optimized conversation on common 8 GiB minimum / 16 GiB recommended PCs. R1 withdrawn; live UI/model/pet processes stopped with zero residue; consumer R2 admitted as correction `1 / 1`.
