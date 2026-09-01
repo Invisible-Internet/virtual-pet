@@ -1,0 +1,90 @@
+{
+  "version": 1,
+  "activityId": "brush_teeth",
+  "activityLabel": "Brushing Teeth",
+  "routineId": "morning_routine",
+  "semanticTargetMs": 90000,
+  "targetId": "bathroom_sink_placeholder",
+  "targetLabel": "Temporary Hygiene Station",
+  "overlayId": "hygieneStationPlaceholder",
+  "presentationNote": "placeholder hygiene presentation",
+  "phases": [
+    {
+      "phaseId": "preparing",
+      "phaseLabel": "Preparing",
+      "semanticTargetMs": 15000,
+      "behaviors": [
+        {
+          "behaviorId": "settle_at_sink",
+          "behaviorLabel": "Settle At Sink",
+          "animationId": "IdleReady",
+          "behaviorClass": "one_shot_bridge",
+          "requiredLoops": 3
+        },
+        {
+          "behaviorId": "apply_toothpaste",
+          "behaviorLabel": "Apply Toothpaste",
+          "animationId": "IdleReady",
+          "behaviorClass": "one_shot_bridge",
+          "requiredLoops": 3
+        }
+      ]
+    },
+    {
+      "phaseId": "engaged",
+      "phaseLabel": "Engaged",
+      "semanticTargetMs": 60000,
+      "behaviors": [
+        {
+          "behaviorId": "brush_teeth_a",
+          "behaviorLabel": "Brush Teeth - Block A",
+          "animationId": "Fidget",
+          "behaviorClass": "finite_repeated",
+          "requiredLoops": 5
+        },
+        {
+          "behaviorId": "rinse",
+          "behaviorLabel": "Rinse",
+          "animationId": "IdleReady",
+          "behaviorClass": "one_shot_bridge",
+          "requiredLoops": 3
+        },
+        {
+          "behaviorId": "brush_teeth_b",
+          "behaviorLabel": "Brush Teeth - Block B",
+          "animationId": "Fidget",
+          "behaviorClass": "finite_repeated",
+          "requiredLoops": 5
+        }
+      ]
+    },
+    {
+      "phaseId": "finishing",
+      "phaseLabel": "Finishing",
+      "semanticTargetMs": 15000,
+      "behaviors": [
+        {
+          "behaviorId": "final_rinse",
+          "behaviorLabel": "Final Rinse",
+          "animationId": "IdleReady",
+          "behaviorClass": "one_shot_bridge",
+          "requiredLoops": 3
+        },
+        {
+          "behaviorId": "wipe_face",
+          "behaviorLabel": "Wipe Face",
+          "animationId": "Fidget",
+          "behaviorClass": "one_shot_bridge",
+          "requiredLoops": 4
+        },
+        {
+          "behaviorId": "stow_clean",
+          "behaviorLabel": "Stow And Clean",
+          "animationId": "IdleReady",
+          "behaviorClass": "one_shot_bridge",
+          "requiredLoops": 3
+        }
+      ]
+    }
+  ]
+}

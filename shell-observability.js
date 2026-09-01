@@ -737,6 +737,65 @@ function normalizeBehaviorWindowCooldownEntries(entries = []) {
     .sort((left, right) => left.expiresAtMs - right.expiresAtMs);
 }
 
+function normalizeCoreDaySemantic(value) {
+  const semantic = value && typeof value === "object" ? value : null;
+  if (!semantic) return null;
+  return {
+    sessionStatus: toOptionalString(semantic.sessionStatus, "idle") || "idle",
+    routineId: toOptionalString(semantic.routineId, null),
+    routineLabel: toOptionalString(semantic.routineLabel, null),
+    activityId: toOptionalString(semantic.activityId, null),
+    activityLabel: toOptionalString(semantic.activityLabel, null),
+    phaseId: toOptionalString(semantic.phaseId, null),
+    phaseLabel: toOptionalString(semantic.phaseLabel, null),
+    behaviorId: toOptionalString(semantic.behaviorId, null),
+    behaviorLabel: toOptionalString(semantic.behaviorLabel, null),
+    animationId: toOptionalString(semantic.animationId, null),
+    animationLabel: toOptionalString(semantic.animationLabel, null),
+    targetId: toOptionalString(semantic.targetId, null),
+    targetLabel: toOptionalString(semantic.targetLabel, null),
+    targetAcquired: Boolean(semantic.targetAcquired),
+    stationActive: Boolean(semantic.stationActive),
+    overlayId: toOptionalString(semantic.overlayId, null),
+    presentationNote: toOptionalString(semantic.presentationNote, null),
+    mealVariant: toOptionalString(semantic.mealVariant, null),
+    anchorNumber: Number.isFinite(Number(semantic.anchorNumber))
+      ? Math.max(0, Math.floor(Number(semantic.anchorNumber)))
+      : null,
+    anchorCount: Number.isFinite(Number(semantic.anchorCount))
+      ? Math.max(0, Math.floor(Number(semantic.anchorCount)))
+      : null,
+    heldCondition: toOptionalString(semantic.heldCondition, null),
+    confirmationFenceComplete: Boolean(semantic.confirmationFenceComplete),
+    finalSleepEntered: Boolean(semantic.finalSleepEntered),
+    completionLabel: toOptionalString(semantic.completionLabel, null),
+    placeholderSummary: toOptionalString(semantic.placeholderSummary, null),
+    outfitChangeState: toOptionalString(semantic.outfitChangeState, null),
+    clothingPixelsChanged:
+      typeof semantic.clothingPixelsChanged === "boolean"
+        ? semantic.clothingPixelsChanged
+        : null,
+    persistence: toOptionalString(semantic.persistence, null),
+    fromOutfitLabel: toOptionalString(semantic.fromOutfitLabel, null),
+    toOutfitLabel: toOptionalString(semantic.toOutfitLabel, null),
+    semanticElapsedMs: Number.isFinite(Number(semantic.semanticElapsedMs))
+      ? Math.max(0, Number(semantic.semanticElapsedMs))
+      : null,
+    semanticTargetMs: Number.isFinite(Number(semantic.semanticTargetMs))
+      ? Math.max(0, Number(semantic.semanticTargetMs))
+      : null,
+    completedLoops: Number.isFinite(Number(semantic.completedLoops))
+      ? Math.max(0, Math.floor(Number(semantic.completedLoops)))
+      : null,
+    requiredLoops: Number.isFinite(Number(semantic.requiredLoops))
+      ? Math.max(0, Math.floor(Number(semantic.requiredLoops)))
+      : null,
+    previewTimePaused: Boolean(semantic.previewTimePaused),
+    nextLabel: toOptionalString(semantic.nextLabel, null),
+    outcome: toOptionalString(semantic.outcome, null),
+  };
+}
+
 function buildBehaviorRow({ settingsSummary, behaviorSnapshot = null }) {
   const roamMode =
     toOptionalString(behaviorSnapshot?.roamMode, null) ||
@@ -859,6 +918,42 @@ function buildBehaviorRow({ settingsSummary, behaviorSnapshot = null }) {
     watchTargetWindowId: toOptionalString(behaviorSnapshot?.watchTarget?.windowKey, null),
     watchTargetSuppression:
       toOptionalString(behaviorSnapshot?.watchTarget?.suppressionReason, "none") || "none",
+    coreDayStatus: toOptionalString(behaviorSnapshot?.coreDay?.status, "idle") || "idle",
+    coreDayMode: toOptionalString(behaviorSnapshot?.coreDay?.mode, null),
+    coreDayRate: Number.isFinite(Number(behaviorSnapshot?.coreDay?.rate))
+      ? Math.max(0, Number(behaviorSnapshot.coreDay.rate))
+      : 0,
+    coreDayCurrentRoutineId: toOptionalString(
+      behaviorSnapshot?.coreDay?.currentRoutineId,
+      null
+    ),
+    coreDayCurrentRoutineLabel: toOptionalString(
+      behaviorSnapshot?.coreDay?.currentRoutineLabel,
+      null
+    ),
+    coreDayNextRoutineId: toOptionalString(behaviorSnapshot?.coreDay?.nextRoutineId, null),
+    coreDayNextRoutineLabel: toOptionalString(
+      behaviorSnapshot?.coreDay?.nextRoutineLabel,
+      null
+    ),
+    coreDayAnchorNumber: Number.isFinite(Number(behaviorSnapshot?.coreDay?.anchorNumber))
+      ? Math.max(0, Math.floor(Number(behaviorSnapshot.coreDay.anchorNumber)))
+      : null,
+    coreDayAnchorCount: Number.isFinite(Number(behaviorSnapshot?.coreDay?.anchorCount))
+      ? Math.max(0, Math.floor(Number(behaviorSnapshot.coreDay.anchorCount)))
+      : null,
+    coreDayAnchorPositionLabel: toOptionalString(
+      behaviorSnapshot?.coreDay?.anchorPositionLabel,
+      null
+    ),
+    coreDayAnchorAdvanceReason: toOptionalString(
+      behaviorSnapshot?.coreDay?.anchorAdvanceReason,
+      null
+    ),
+    coreDaySemantic: normalizeCoreDaySemantic(behaviorSnapshot?.coreDay?.semantic),
+    coreDayRevision: Number.isFinite(Number(behaviorSnapshot?.coreDay?.revision))
+      ? Math.max(0, Math.round(Number(behaviorSnapshot.coreDay.revision)))
+      : 0,
     lastManualCorrection: normalizeBehaviorManualCorrection(
       behaviorSnapshot?.lastManualCorrection
     ),
@@ -1845,7 +1940,7 @@ function buildRowDetail({
       }
     }
   } else if (rowId === OBSERVABILITY_SUBJECT_IDS.behavior) {
-    label = "Behavior Runtime";
+    label = "Developer details for Behavior";
     headline = `Roam behavior policy is ${normalizeStateLabel(state)}.`;
     impact = "Behavior policy controls roam pacing, monitor-avoidance memory, and active-window inspect/avoid behavior.";
     const activeAvoidedDisplays = Array.isArray(row?.activeAvoidedDisplays)
@@ -1964,6 +2059,7 @@ function buildRowDetail({
         kind: "runtime",
         value: formatDurationMs(row?.windowInspectDwellMs),
       },
+
       {
         label: "Watch Target Active",
         kind: "runtime",

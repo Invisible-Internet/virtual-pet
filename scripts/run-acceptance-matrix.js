@@ -98,6 +98,30 @@ const CASES = Object.freeze([
     script: "scripts/check-state-runtime.js",
   },
   {
+    id: "M2-R1-core-day-wake-preview",
+    deliverable: "steam-demo-m2-core-day",
+    scenario: "The accelerated wake preview exposes Sleep Block -> Waking Up semantics, loop-fences presentation, updates Now event-first, and cancels safely.",
+    script: "scripts/check-core-day-runtime.js",
+  },
+  {
+    id: "M2-R2-morning-brush-placeholder-preview",
+    deliverable: "steam-demo-m2-core-day",
+    scenario: "The accepted wake preview extends into loop-fenced Preparing/Engaged/Finishing Brushing Teeth with a reversible placeholder station and truthful terminal state.",
+    script: "scripts/check-core-day-runtime.js",
+  },
+  {
+    id: "M2-R3-morning-dress-placeholder-preview",
+    deliverable: "steam-demo-m2-core-day",
+    scenario: "The accepted wake/brush path extends through loop-fenced Preparing/Changing/Finishing Getting Dressed with a reversible wardrobe vignette, unchanged clothing pixels, no wardrobe persistence, and truthful Morning Routine completion.",
+    script: "scripts/check-core-day-runtime.js",
+  },
+  {
+    id: "M2-R4-full-day-skeleton-preview",
+    deliverable: "steam-demo-m2-core-day",
+    scenario: "One accelerated preview makes all nine anchors current exactly once, advances schedule gaps through SimulationClock and LifeScheduler, reaches actual final Sleep, clears Lunch cancellation residue, and preserves explicit placeholder truth.",
+    script: "scripts/check-core-day-runtime.js",
+  },
+  {
     id: "D07b-dialog-runtime",
     deliverable: "07b-dialog-surface-and-minimal-offline-loop",
     scenario: "Offline dialog templates remain deterministic for greeting, music, and reading prompts.",

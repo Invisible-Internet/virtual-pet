@@ -49,6 +49,7 @@ function createRuntime(clock) {
       "Fidget",
       "Sit",
       "Stand",
+      "GetUp",
     ],
     scheduleTimeout: () => null,
     clearScheduledTimeout: () => {},
@@ -484,6 +485,133 @@ function testBoredClipAvailabilityGate() {
   assert(ok.visualFallbackUsed === false, "full-allowlist clip override must not be flagged as a fallback");
 }
 
+function testCoreDayWakeUpIsHeldBySemanticBehaviorRevisions() {
+  const clock = createClock(13000);
+  const runtime = createRuntime(clock);
+  runtime.start();
+
+  let snapshot = runtime.activateState("WakeUp", {
+    source: "core_day",
+    reason: "core_day_behavior_transition",
+    holdUntilReactivated: true,
+    context: {
+      coreDayRoutineId: "morning_routine",
+      coreDayLabel: "Morning Routine",
+    },
+    visualOverrides: { clip: "Fidget", overlay: "sleepZ", direction: "Down" },
+  });
+
+  assertEqual(snapshot.currentState, "WakeUp", "Core Day Waking Up presentation should activate");
+  assertEqual(snapshot.phase, null, "internal StateRuntime phases must not impersonate Activity Phases");
+  assertEqual(snapshot.visual.clip, "Fidget", "Stir Awake should use the Fidget clip");
+  assertEqual(snapshot.nextTransitionAtMs, null, "semantic owner should hold the presentation state");
+  assertIncludes(
+    snapshot.description.doing,
+    "Morning Routine",
+    "Core Day state description should name the routine"
+  );
+
+  clock.advance(6000);
+  snapshot = runtime.tick(clock.now());
+  assertEqual(snapshot.visual.clip, "Fidget", "clip completion must not advance semantic Behavior");
+
+  snapshot = runtime.activateState("WakeUp", {
+    source: "core_day",
+    reason: "core_day_behavior_transition",
+    holdUntilReactivated: true,
+    visualOverrides: { clip: "GetUp", direction: "Down" },
+  });
+  assertEqual(snapshot.phase, null, "semantic reactivation should remain free of internal phases");
+  assertEqual(snapshot.visual.clip, "GetUp", "Rising should explicitly reactivate GetUp");
+}
+
+function testMorningBrushUsesHeldHygienePlaceholderPresentation() {
+  const clock = createClock(16000);
+  const runtime = createRuntime(clock);
+  runtime.start();
+  const snapshot = runtime.activateState("Hygiene", {
+    source: "core_day",
+    reason: "core_day_behavior_transition",
+    holdUntilReactivated: true,
+    context: {
+      coreDayActivityLabel: "Brushing Teeth",
+      coreDayBehaviorLabel: "Brush Teeth - Block A",
+    },
+    visualOverrides: {
+      clip: "Fidget",
+      overlay: "hygieneStationPlaceholder",
+      direction: "Down",
+      label: "Fidget (placeholder for Brush Teeth - Block A)",
+    },
+  });
+
+  assertEqual(snapshot.currentState, "Hygiene", "Brushing Teeth should activate the Hygiene state");
+  assertEqual(snapshot.phase, null, "Hygiene presentation should not own semantic Phases");
+  assertEqual(snapshot.visual.clip, "Fidget", "Hygiene should preserve the Behavior-owned placeholder clip");
+  assertEqual(snapshot.visual.overlay, "hygieneStationPlaceholder", "Hygiene should preserve the station vignette");
+  assertEqual(snapshot.nextTransitionAtMs, null, "semantic Behavior revisions should hold Hygiene presentation");
+}
+
+function testMorningDressUsesHeldWardrobePlaceholderPresentation() {
+  const clock = createClock(17000);
+  const runtime = createRuntime(clock);
+  runtime.start();
+  const snapshot = runtime.activateState("Dressing", {
+    source: "core_day",
+    reason: "core_day_behavior_transition",
+    holdUntilReactivated: true,
+    context: {
+      coreDayActivityLabel: "Getting Dressed",
+      coreDayBehaviorLabel: "Change Clothes",
+      coreDayOutfitChangeState: "placeholder_only",
+      coreDayClothingPixelsChanged: false,
+      coreDayPersistence: "none",
+    },
+    visualOverrides: {
+      clip: "Fidget",
+      overlay: "wardrobeStationPlaceholder",
+      direction: "Down",
+      label: "Fidget (placeholder for Change Clothes)",
+    },
+  });
+
+  assertEqual(snapshot.currentState, "Dressing", "Getting Dressed should activate the Dressing state");
+  assertEqual(snapshot.phase, null, "Dressing presentation should not own semantic Phases");
+  assertEqual(snapshot.visual.clip, "Fidget", "Dressing should preserve the Behavior-owned placeholder clip");
+  assertEqual(snapshot.visual.overlay, "wardrobeStationPlaceholder", "Dressing should preserve the wardrobe vignette");
+  assertEqual(snapshot.nextTransitionAtMs, null, "semantic Behavior revisions should hold Dressing presentation");
+  assertEqual(snapshot.context.coreDayClothingPixelsChanged, false, "Dressing context should preserve unchanged clothing pixels");
+}
+
+function testFullDayMealCueResolvesThroughHeldStateAuthority() {
+  const clock = createClock(18000);
+  const runtime = createRuntime(clock);
+  runtime.start();
+  const snapshot = runtime.activateState("Idle", {
+    source: "core_day",
+    reason: "core_day_behavior_transition",
+    holdUntilReactivated: true,
+    context: {
+      coreDayActivityLabel: "Eat Lunch",
+      coreDayPhaseLabel: "Eating",
+      coreDayBehaviorLabel: "Eat Lunch",
+      coreDayMealVariant: "lunch",
+    },
+    visualOverrides: {
+      clip: "Fidget",
+      overlay: "mealActivityPlaceholder",
+      direction: "Down",
+      label: "Fidget (placeholder for Eat Lunch)",
+    },
+  });
+
+  assertEqual(snapshot.currentState, "Idle", "meal cue should reuse held Idle presentation");
+  assertEqual(snapshot.visual.clip, "Fidget", "meal cue should preserve Behavior-owned clip authority");
+  assertEqual(snapshot.visual.overlay, "mealActivityPlaceholder", "meal cue should resolve exactly without fallback");
+  assert(snapshot.visualFallbackUsed === false, "first-party meal cue should never fall through state authority");
+  assertEqual(snapshot.nextTransitionAtMs, null, "semantic Behavior revisions should hold meal presentation");
+}
+
 function run() {
   testStartupState();
   testReadingState();
@@ -499,6 +627,10 @@ function run() {
   testMediaWatchModeLaneVisualOverrides();
   testBoredLaneHoldUntilReactivated();
   testBoredClipAvailabilityGate();
+  testCoreDayWakeUpIsHeldBySemanticBehaviorRevisions();
+  testMorningBrushUsesHeldHygienePlaceholderPresentation();
+  testMorningDressUsesHeldWardrobePlaceholderPresentation();
+  testFullDayMealCueResolvesThroughHeldStateAuthority();
   console.log("[state-runtime] checks passed");
 }
 

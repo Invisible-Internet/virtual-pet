@@ -86,6 +86,39 @@ const OVERLAY_SPRITES = Object.freeze({
     anchorX: 0.5,
     anchorY: 0.7,
   }),
+  hygieneStationPlaceholder: Object.freeze({
+    src: "assets/overlays/hygiene-station-placeholder.svg",
+    frameWidth: 96,
+    frameHeight: 96,
+    frameCount: 1,
+    fps: 1,
+    drawWidth: 132,
+    drawHeight: 132,
+    anchorX: 0.22,
+    anchorY: 0.68,
+  }),
+  wardrobeStationPlaceholder: Object.freeze({
+    src: "assets/overlays/wardrobe-station-placeholder.svg",
+    frameWidth: 96,
+    frameHeight: 96,
+    frameCount: 1,
+    fps: 1,
+    drawWidth: 132,
+    drawHeight: 132,
+    anchorX: 0.78,
+    anchorY: 0.68,
+  }),
+  mealActivityPlaceholder: Object.freeze({
+    src: "assets/overlays/meal-activity-placeholder.svg",
+    frameWidth: 96,
+    frameHeight: 96,
+    frameCount: 1,
+    fps: 1,
+    drawWidth: 132,
+    drawHeight: 132,
+    anchorX: 0.5,
+    anchorY: 0.68,
+  }),
   fallbackWarning: Object.freeze({
     src: "assets/overlays/fallback-warning-sheet.svg",
     frameWidth: 96,
@@ -156,7 +189,7 @@ const VISIBLE_BOUNDS_EMIT_INTERVAL_MS = 33;
 const VISIBLE_BOUNDS_DELTA_THRESHOLD_PX = 2;
 const DIALOG_HISTORY_LIMIT = 24;
 const DIALOG_HISTORY_VISIBLE_COUNT = 8;
-const DIALOG_BUBBLE_VISIBLE_MS = 9000;
+const DIALOG_BUBBLE_VISIBLE_MS = 6000;
 const DIALOG_TALK_FEEDBACK_MS = 2600;
 const DIALOG_WORD_REVEAL_INTERVAL_MS = 115;
 const DIALOG_THINKING_DOT_INTERVAL_MS = 260;
@@ -196,7 +229,7 @@ const DEFAULT_SHELL_STATE = Object.freeze({
     hasPoolRing: false,
   }),
   dialog: Object.freeze({
-    alwaysShowBubble: true,
+    alwaysShowBubble: false,
     surfaceOpen: false,
     conversationHoldActive: false,
     inputActive: false,
@@ -472,7 +505,7 @@ function normalizeShellState(payload = {}) {
       hasPoolRing: quickProps.includes("poolRing"),
     },
     dialog: {
-      alwaysShowBubble: dialog.alwaysShowBubble !== false,
+      alwaysShowBubble: dialog.alwaysShowBubble === true,
       surfaceOpen: Boolean(dialog.surfaceOpen),
       conversationHoldActive: Boolean(dialog.conversationHoldActive),
       inputActive: Boolean(dialog.inputActive),
@@ -530,7 +563,7 @@ function syncShellState(payload) {
 }
 
 function shouldAlwaysShowBubble() {
-  return latestShellState?.dialog?.alwaysShowBubble !== false;
+  return latestShellState?.dialog?.alwaysShowBubble === true;
 }
 
 function splitDialogIntoWordChunks(text) {
@@ -3659,6 +3692,56 @@ function drawShellWardrobeOverlay(context) {
   context.restore();
 }
 
+function resolveBehaviorStateBadgeLines(snapshot) {
+  const semanticContext = snapshot?.context || {};
+  if (semanticContext.coreDayActivityLabel) {
+    const phaseBehavior = [
+      semanticContext.coreDayPhaseLabel,
+      semanticContext.coreDayBehaviorLabel,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    const isPlaceholder = String(semanticContext.coreDayPresentationNote || "")
+      .toLowerCase()
+      .includes("placeholder");
+    const isLocalSchedulePlaceholder = String(semanticContext.coreDayPresentationNote || "")
+      .toLowerCase()
+      .includes("local schedule placeholder");
+    return [
+      semanticContext.coreDayActivityLabel,
+      phaseBehavior || "Active",
+      `${snapshot.visual?.clip || "Animation"}${
+        isLocalSchedulePlaceholder
+          ? " · local schedule placeholder"
+          : isPlaceholder
+            ? " · placeholder"
+            : ""
+      }`,
+    ];
+  }
+  const boredSubtext =
+    snapshot?.currentState === "Bored" && snapshot.context?.boredBehavior
+      ? snapshot.context.boredBehavior
+      : null;
+  return [
+    getBehaviorStateLabel(),
+    boredSubtext ||
+      (snapshot?.visualFallbackUsed
+        ? "fallback"
+        : snapshot?.visual?.overlay || snapshot?.visual?.clip || "state"),
+  ];
+}
+
+function fitBadgeText(context, text, maxWidth) {
+  const source = String(text || "");
+  if (context.measureText(source).width <= maxWidth) return source;
+  let fitted = source;
+  while (fitted.length > 1 && context.measureText(`${fitted}…`).width > maxWidth) {
+    fitted = fitted.slice(0, -1);
+  }
+  return `${fitted}…`;
+}
+
 function drawBehaviorStateBadge(context) {
   const snapshot = latestStateSnapshot;
   if (!snapshot) return;
@@ -3669,38 +3752,39 @@ function drawBehaviorStateBadge(context) {
   if (!shouldShow) return;
 
   const bounds = latestVisibleBounds || getDesignVisualBounds();
-  const primaryText = getBehaviorStateLabel();
-  const boredSubtext =
-    snapshot.currentState === "Bored" && snapshot.context?.boredBehavior
-      ? snapshot.context.boredBehavior
-      : null;
-  const secondaryText = boredSubtext ||
-    (snapshot.visualFallbackUsed
-      ? "fallback"
-      : snapshot.visual?.overlay || snapshot.visual?.clip || "state");
+  const lines = resolveBehaviorStateBadgeLines(snapshot);
+  const maxTextWidth = 244;
 
   context.save();
-  context.font = "bold 12px Georgia";
-  const primaryWidth = context.measureText(primaryText).width;
-  context.font = "11px Georgia";
-  const secondaryWidth = context.measureText(secondaryText).width;
-  const width = Math.max(primaryWidth, secondaryWidth) + 16;
-  const height = 34;
-  const x = Math.max(6, bounds.x + bounds.width * 0.5 - width * 0.5);
+  const fittedLines = lines.map((line, index) => {
+    context.font = index === 0 ? "bold 12px Georgia" : "11px Georgia";
+    return fitBadgeText(context, line, maxTextWidth);
+  });
+  const measuredWidths = fittedLines.map((line, index) => {
+    context.font = index === 0 ? "bold 12px Georgia" : "11px Georgia";
+    return context.measureText(line).width;
+  });
+  const width = Math.min(260, Math.max(...measuredWidths) + 16);
+  const height = lines.length === 3 ? 50 : 34;
+  const designWidth = Math.max(1, canvas.clientWidth / getLayoutScale());
+  const centeredX = bounds.x + bounds.width * 0.5 - width * 0.5;
+  const x = Math.max(6, Math.min(centeredX, designWidth - width - 6));
   const y = Math.max(6, bounds.y - height - 8);
   drawRoundedRectPath(context, x, y, width, height, 10);
   context.fillStyle = snapshot.visualFallbackUsed
     ? "rgba(140, 56, 24, 0.9)"
     : "rgba(16, 24, 36, 0.78)";
   context.fill();
-  context.fillStyle = "rgba(249, 251, 255, 0.98)";
-  context.font = "bold 12px Georgia";
-  context.fillText(primaryText, x + 8, y + 6);
-  context.font = "11px Georgia";
-  context.fillStyle = snapshot.visualFallbackUsed
-    ? "rgba(255, 220, 176, 0.98)"
-    : "rgba(196, 219, 255, 0.98)";
-  context.fillText(secondaryText, x + 8, y + 19);
+  fittedLines.forEach((line, index) => {
+    context.font = index === 0 ? "bold 12px Georgia" : "11px Georgia";
+    context.fillStyle =
+      index === 0
+        ? "rgba(249, 251, 255, 0.98)"
+        : snapshot.visualFallbackUsed
+          ? "rgba(255, 220, 176, 0.98)"
+          : "rgba(196, 219, 255, 0.98)";
+    context.fillText(line, x + 8, y + (index === 0 ? 5 : 19 + (index - 1) * 14));
+  });
   context.restore();
 }
 

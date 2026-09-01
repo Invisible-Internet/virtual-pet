@@ -5,6 +5,7 @@ Related:
 - Steam Demo Roadmap: [`00-steam-demo-roadmap.md`](./00-steam-demo-roadmap.md)
 - Workflow: [`00-development-workflow.md`](./00-development-workflow.md)
 - Media Companionship Design: [`00-media-companionship-design.md`](./00-media-companionship-design.md) (`draft for owner review`)
+- Environmental Props Design: [`00-environmental-props-design.md`](./00-environmental-props-design.md) (`draft for owner review`)
 - Roadmap: [`00-master-roadmap.md`](./00-master-roadmap.md)
 - Decisions: [`09-decisions-log.md`](./09-decisions-log.md)
 - Template: [`templates/deliverable-template.md`](./templates/deliverable-template.md)
@@ -36,18 +37,38 @@ Historical v1 deliverables keep their original wording and remain archived histo
   - Mic ran the required cards, visible/recovery behavior passed, and gave GO
 
 ## Current Deliverable
-- Current Deliverable: `steam-demo-m1-product-kernel`
-- Workflow State: `accepted`
-- Current Status: `accepted` (`2026-08-28`; all three M1 runs owner-accepted)
+- Current Deliverable: `steam-demo-m2-core-day`
+- Workflow State: `specifying`
+- Current Status: `M2-R4/C1 terminal accepted` (`2026-09-01`; Mic returned `GO M2-R4-C1`; repository checkpoint authorized; next M2 run unadmitted)
 - Last Completed Deliverable: `steam-demo-m1-product-kernel`
-- Active M1 Run: none; M1 is terminal accepted
-- Next Detailed Target: specify M2 Core Day in a fresh session, including its Owner Value Contract, Gear admission, exact runtime demo, and stop condition
-- Next Queued Target: first M2 implementation slice only after the M2 Spec Gate passes
+- Active M2 Run: `none`; M2-R1, M2-R2, M2-R3, and M2-R4/C1 terminal accepted
+- Next Detailed Target: proposed `M2-R5 Autonomous Activity Transitions`; exact Owner Value Contract is `DRAFT / NOT ADMITTED` pending Mic's `GO M2-R5`
+- Next Queued Target: unadmitted; the repository checkpoint may record the accepted 34-path M2 boundary, but no M2-R5 source, real outfit, Environmental Prop, food-depth, normal-mode, generalized soft-hold, Mechanic Lab, or soak work is admitted
 - Current Gate State:
   - `M0 Acceptance Gate`: `accepted` (`74ca18f`)
-  - `M1 Spec Gate`: `passed`
-  - `M1 Build Gate`: `passed` (`2026-08-28`; all three runs runnable, M1 source frozen)
   - `M1 Acceptance Gate`: `accepted` (`2026-08-28`; Mic reported `GO` on the final card)
+  - `M2 Spec Gate`: `passed` (`2026-08-29`; exact Run 1 contract locked)
+  - `M2 Build Gate`: `passed` (`2026-08-29`; targeted/full/acceptance/scope proof green)
+  - `M2-R1 Acceptance Gate`: `accepted` (`2026-08-29`; Mic returned `GO` on the corrected card)
+  - `M2 Milestone Acceptance Gate`: `open` (later Core Day runs remain)
+  - `M2-R1 Correction Spec Gate`: `passed` (`2026-08-29`; Mic approved exact M2-R1-C1 semantic-time, event-driven Status, scope, recovery, and proof contract)
+  - `M2-R1 Correction Build Gate`: `passed` (`2026-08-29`; runnable isolated app and targeted/full/acceptance/hygiene/scope proof green)
+  - `M2-R2 Spec Gate`: `passed` (`2026-08-29`; Mic approved exact placeholder Morning Brush outcome, timing, Status, recovery, surface, and proof)
+  - `M2-R2 Build Gate`: `passed` (`2026-08-29`; targeted/full/acceptance/hygiene/scope and isolated startup green)
+  - `M2-R2 Acceptance Gate`: `accepted` (`2026-08-30`; Mic returned `GO M2-R2-C1` on the corrected card)
+  - `M2-R2-C1 Correction Spec Gate`: `passed` (`2026-08-30`; Mic approved exact cadence, semantic badge, speech expiry, scope, and proof contract)
+  - `M2-R2-C1 Correction Build Gate`: `passed` (`2026-08-30`; full/acceptance/hygiene/scope and live bubble-expiry proof green)
+  - `M2-R2-C1 Correction Acceptance Gate`: `accepted` (`2026-08-30`; Mic returned `GO`)
+  - `M2-R3 Spec Gate`: `passed` (`2026-08-30`; Mic approved exact Getting Dressed placeholder outcome, timing, honesty, recovery, scope, and proof)
+  - `M2-R3 Build Gate`: `passed` (`2026-08-30`; targeted/full/acceptance/hygiene/scope/startup proof green)
+  - `M2-R3 Acceptance Gate`: `accepted` (`2026-08-30`; Mic returned `GO M2-R3` on the exact card)
+  - `M2-R4 Spec Gate`: `passed` (`2026-08-30`; Mic approved the exact nine-anchor sequence, final-Sleep terminal, timing, placeholder truth, recovery, surface, and proof contract)
+  - `M2-R4 Build Gate`: `passed` (`2026-08-30`; six targeted lanes, full check, acceptance `34/34`, hygiene, exact scope `34/34`, isolated startup/renderer, and verified manual-close teardown green)
+  - `M2-R4 Acceptance Gate`: `accepted` (`2026-08-31`; Mic returned `GO M2-R4-C1` on the Behavior-scoped correction card)
+  - `M2-R4-C1 Correction Spec Gate`: `passed` (`2026-08-31`; Mic approved the revised Behavior-scoped stationary/ambient authority; correction spend `1 / 1`)
+  - `M2-R4-C1 Correction Build Gate`: `passed` (`2026-08-31`; RED/GREEN movement authority, six targeted lanes, full check, acceptance `34/34`, hygiene, exact scope `34/34`, isolated startup, and verified Mic-close teardown green)
+  - `M2-R4-C1 Correction Acceptance Gate`: `accepted` (`2026-08-31`; Mic returned `GO M2-R4-C1`; no screenshot or copied Status transcript supplied)
+  - `M2-R5 Spec Gate`: `not passed` (`2026-08-31`; Autonomous Activity Transitions Owner Value Contract is `DRAFT / NOT ADMITTED`; implementation awaits explicit Mic approval)
 
 ## Approved Steam Demo Roadmap
 Execution order is now the approved [`One Day With Her` roadmap](./00-steam-demo-roadmap.md):
@@ -71,17 +92,168 @@ The former families 11-15 order remains in [`11-15-post-v1-roadmap-rough-in.md`]
 6. Pass `Spec Gate` before implementation begins.
 
 ## Next 3 Actions
-1. Preserve M1 as the accepted product-kernel baseline; do not reopen its deferred production/app work implicitly.
-2. Begin M2 Core Day specification in a fresh project session and select its proportional delivery gear before source edits.
-3. Pass the M2 Spec Gate with one exact player-visible runtime slice and Mic checkpoint before admitting implementation.
+1. Mic reviews the exact M2-R5 Autonomous Activity Transitions Owner Value Contract and returns `GO M2-R5`, one requested contract change, another candidate, or stop.
+2. Preserve M2-R1 through M2-R4/C1 as terminal accepted; the proposed run may add only the ten arrival-gated transition bridges inside its locked surface.
+3. Preserve the verified M2 repository checkpoint; no M2-R5 source, milestone closure, normal-mode/outfit/interruption/Prop/soak work begins before its own approval.
 
 ## Blockers
 - M1-R3 and milestone M1 are terminal accepted with no remaining milestone blocker.
-- M2 Core Day is not yet admitted: its detailed contract, Gear choice, allowed edit surface, and Spec Gate are still required.
-- M1's deferred production wiring is input to M2 planning, not authorization for unbounded `main.js` or renderer work.
+- M2-R1 through M2-R4/C1 are terminal accepted. The M2 milestone remains open because later Core Day capabilities are separately gated; all named cuts and the next run remain unadmitted.
+- M2-R5 is a proposal, not an active blocker or implementation run; its Spec Gate cannot pass until Mic approves the exact draft Owner Value Contract.
+- M1's accepted kernel is input to the exact M2-R1 integration, not authorization for unbounded `main.js` or renderer work.
 - M0 retained debt remains nonblocking and must not enter M2 implicitly.
 
 ## Last Session Summary
+- `2026-09-01` accepted-M2 repository stopping point:
+  - Mic explicitly authorized commit/push after checking that the project is at a good stop;
+  - the exact boundary is 34 changed paths: accepted M2-R1 through M2-R4/C1 runtime/assets/checks, synchronized design/status records, and the documentation-only M2-R5 proposal;
+  - fresh `npm run check` passed and `npm run check:acceptance` passed `34/34` before staging;
+  - `core-day-activity-transition-policy.js` and its proposed check are absent, so M2-R5 implementation remains unstarted; Active M2 Run stays `none` and the milestone stays open;
+  - no visible app/runtime change was added during this closure session; it preserves the already accepted runnable checkpoint.
+- `2026-08-31` M2-R5 candidate decision and draft Owner Value Contract:
+  - compared Autonomous Activity Transitions with normal mode, real outfits, soft interruptions, Mechanic Lab, and soak; recommended transitions first because it turns the accepted R4/C1 movement seam into immediate player-visible life without depending on missing art or broad time authority;
+  - drafted ten `Traveling / Walk To <Spot>` ingress bridges before Brushing Teeth, Getting Dressed, the first Activity of each later anchor, and final Sleep; meals retain one arrived location through Prepare/Eat/Clean;
+  - locked same-display session-local planning, `176 px` preferred travel at the existing `88 px/s` Walk speed, token-correlated arrival, a `3s` no-deadlock fallback, event-first truth, nominal `163.2s` (`~2m43s`) owner path, stop-during-travel recovery, and exact Gear-1 surface/cuts;
+  - documentation only: Active M2 Run remains `none`, M2-R5 Spec Gate is `not passed`, dispatch/correction budgets remain unspent, no implementation source changed, and no Value Receipt is due.
+- `2026-08-31` M2-R4/C1 owner acceptance:
+  - Mic explicitly returned `GO M2-R4-C1` on the corrected meal/handoff plus Lunch stop/restart card;
+  - no screenshot or copied Status transcript was supplied, so the owner ruling remains separately attributed from automated `34/34`, full-check, scope, and isolated-startup evidence;
+  - M2-R4 and M2-R4-C1 are terminal accepted at correction spend `1 / 1`, with no source/runtime change during acceptance recording and no next run admitted.
+- `2026-08-31` M2-R4-C1 corrected Build Gate:
+  - Mic rejected the unadmitted whole-session movement lock, then approved the Behavior-scoped `stationary`/`ambient` replacement at correction spend `1 / 1`;
+  - active Activity Behaviors now cancel/refuse autonomous roam independently of reused `Idle`/`MusicChill` presentation, while inter-Activity holds, cancellation, completion, and no-session states remain Ambient;
+  - truthful no-overlay handoff context replaced the empty-context fallback; the real 143.2-second traversal proves all nine meal steps stationary and every observed hold/terminal release Ambient;
+  - required REDs, six targeted lanes, `npm run check`, acceptance `34/34`, `git diff --check`, and exact scope `34/34` passed;
+  - isolated profile `run-mthm9xby-00b12eadc8bfb1d52e58a32c` reached tray ready, visible heroine, healthy renderer, and ready Prop World; Mic closed residual PID `63052`, then exact PID/window absence was verified;
+  - visible app/runtime correction delivered; corrected owner meal/handoff plus Lunch stop/restart observation remains `pending`; no later run is admitted.
+- `2026-08-31` M2-R4 owner correction request:
+  - Mic returned `CORRECT / NO-GO`: Breakfast, Lunch, and Dinner do not remain at one desktop location; the meal SVG can stay visible while the pet slides; animation presence varies; the first hitch/flash appears immediately after Morning Routine;
+  - M2-R4 moved to `iterating`; initial Build evidence remains provenance only, Acceptance did not pass;
+  - at that checkpoint the single correction was unspent at `0 / 1`; investigation and contract drafting were allowed while correction source remained blocked.
+- `2026-08-30` M2-R4 Build Gate:
+  - delivered one real-tray `~2m23s` full-day skeleton through all nine named anchors and actual final Sleep entry, plus Lunch cancellation and fresh restart authority;
+  - six targeted lanes, `npm run check`, acceptance `34/34`, `git diff --check`, and exact union scope `34/34` passed;
+  - isolated startup reached tray ready, visible pet, healthy renderer, and ready Prop World; Mic closed the smoke app and exact launcher/PID/window absence was verified;
+  - owner happy plus stop/restart observation remains `pending`; no next run is admitted.
+- `2026-08-30` M2-R4 approval/admission:
+  - Mic returned `GO M2-R4` on the exact Full-Day Skeleton Owner Value Contract;
+  - M2-R4 Spec Gate passed at Gear 1 Direct with independent dispatches `0 / 0` and correction budget `0 / 1`;
+  - implementation is limited to the nine-anchor `~2m23s` semantic skeleton through actual final Sleep entry, with every production-fidelity/normal-mode/interruption/soak cut preserved.
+- `2026-08-30` M2-R4 Full-Day Skeleton contract draft:
+  - the proposed one-action run explicitly traverses Morning Routine -> Breakfast -> Morning Hobby/Work -> Lunch -> Afternoon Hobby/Rest -> Dinner -> Evening Leisure -> Wind-Down -> actual final Sleep entry;
+  - a deterministic fixture agenda, shared three-variant meal recipe, sustained Reading/Resting/Listening/Sleep authority, finite wind-down, preview-only anchor advances, event-first Status, stop-at-Lunch recovery, and exact placeholder boundaries are locked in the draft;
+  - manifest-derived body presentation is `143.2s` (`~2m23s`), including the accepted `68.9s` Morning path; the draft excludes real food/props/outfits/media depth, normal mode, soft holds, Mechanic Lab, soak, commit, and push;
+  - this was documentation-only: M2-R4 remains `DRAFT / NOT ADMITTED`, no runtime/source/test was changed or exercised, and Mic approval is pending.
+- `2026-08-30` M2-R3 owner acceptance:
+  - Mic explicitly returned `GO M2-R3` on the exact happy plus stop/restart card;
+  - no screenshot or copied Status transcript was supplied, so Mic's ruling remains separately attributed from the automated `33/33`, full-check, scope, and isolated-startup evidence;
+  - M2-R3 is terminal accepted with dispatches `0 / 0` and correction spend `0 / 1`; visible app/runtime source is unchanged during acceptance recording, and no next M2 run is admitted.
+- `2026-08-30` M2-R3 Build Gate:
+  - delivered the data-defined Getting Dressed graph after accepted Waking Up and Brushing Teeth, with Preparing/Changing/Finishing, a 150-second semantic target, 28.575 seconds of loop-fenced dressing presentation, and the `~69s` tray path;
+  - added a first-party reversible `WARDROBE PLACEHOLDER`, held Dressing presentation, event-first badge/Status honesty, explicit `clothingPixelsChanged=false` and `persistence=none`, invalid-config refusal, and clean cancel/restart semantics;
+  - five targeted lanes, `npm run check`, acceptance `33/33`, `git diff --check`, exact union scope `30/30`, isolated tray readiness, visible pet, renderer health, and post-close PID absence passed;
+  - visible app/runtime change delivered; Mic happy plus stop/restart observation is pending, and no Breakfast, real outfit, Environmental Prop, later Core Day, art/pipeline, commit, or push work is admitted.
+- `2026-08-30` M2-R3 approval/admission:
+  - Mic returned `GO M2-R3` on the exact Getting Dressed placeholder contract;
+  - Spec Gate passed; Gear-1 implementation is admitted with dispatches `0 / 0` and correction `0 / 1`;
+  - Breakfast, Environmental Props, real outfit authority/art, Content Pack evolution, purchase, commit, and push remain unadmitted.
+- `2026-08-30` M2-R3 Owner Value Contract draft:
+  - selected the game-first Getting Dressed placeholder path rather than an unexecutable outfit/art prerequisite;
+  - drafted the accepted `Sleep/Waking Up -> Brushing Teeth -> Getting Dressed` chain with Preparing/Changing/Finishing, a 150-second semantic target, 28.575 seconds of readable dressing presentation, and an approximately 68.9-second full preview labeled `~69s`;
+  - locked a non-interactive reversible wardrobe vignette, explicit unchanged-clothing honesty, no wardrobe/profile/Content Pack mutation, truthful placeholder Morning Routine completion, Breakfast exclusion, stop/restart cleanup, exact Gear-1 edit surface, and deterministic/full/scope proof;
+  - no visible app/runtime change delivered because this was specification only; M2-R3 remains unadmitted/unstarted, and no Value Receipt is due before a development run.
+- `2026-08-30` M2-R2-C1 owner acceptance:
+  - Mic explicitly returned `GO M2-R2-C1` on the corrected cadence/badge/bubble/Pin card;
+  - no owner screenshot or copied Status transcript was supplied, so the owner ruling remains separately attributed from automated and Primea live visual proof;
+  - M2-R2 is terminal accepted, correction spend is `1 / 1`, M2-R3 is unadmitted/unstarted, and no visible app/runtime change was added during acceptance recording.
+- `2026-08-30` M2-R2-C1 Build Gate:
+  - raised Morning Brush placeholder minima to 3/3, 5/3/5, and 3/4/3 loops, producing 29.475 seconds of brushing and approximately 40.325 seconds total;
+  - replaced Core Day's internal-state badge with bounded three-line Activity, Phase/Behavior, and Animation presentation while preserving the compact non-Core-Day badge;
+  - changed tracked/runtime/shell speech defaults to unpinned, reduced ordinary freshness to six seconds, and preserved explicit Pin/dialog/thinking precedence;
+  - seven targeted lanes, `npm run check`, acceptance `32/32`, `git diff --check`, exact scope `28/28`, isolated startup/tray/renderer health, and live before/after bubble captures passed;
+  - visible app/runtime correction delivered; Mic retest pending, and no Environmental Prop/later M2/art work is admitted.
+- `2026-08-30` M2-R2-C1 approval/admission:
+  - Mic gave `GO M2-R2-C1` on the exact cadence, three-line semantic badge, and speech auto-expiry contract;
+  - the sole correction cycle is admitted at Gear 1 with dispatches `0 / 0` and correction `1 / 1`;
+  - Environmental Props, later Morning work, art/pipeline work, purchase, commit, and push remain unadmitted.
+- `2026-08-30` two-tier community model owner lock:
+  - Mic explicitly locked separate community lanes: validated data-only Content/Prop Packs and advanced executable Code Plugins;
+  - community content and code use separate default-off controls; code additionally requires per-plugin publisher/permission consent, isolation, and Safe Mode;
+  - ADR-0026 records the ruling plus the current `poolRing` -> Pool Day Kiddie Pool product correction;
+  - no pack-v2 schema, discovery/Workshop path, executable plugin runtime, permission sandbox, Safe Mode, or source migration was admitted.
+- `2026-08-30` community extension boundary clarification:
+  - clarified that data-only does not mean closed: community Content/Prop Packs may add props, assets, animations, schedules, and declarative Activity/Behavior graphs through validated primitives;
+  - proposed a separate advanced `Enable Community Code Plugins` master switch, default off, plus per-plugin publisher/permission consent, sandboxing, and Safe Mode;
+  - kept community content enablement separate so harmless data packs never silently authorize executable plugins;
+  - no public mod loader, Workshop integration, code-plugin sandbox, permission system, or executable pack authority was admitted.
+- `2026-08-30` Environmental Prop Pack corrections:
+  - Mic clarified that downloadable/purchasable Prop Packs should contribute the prop's additional animations and Activity/Behavior logic, rather than Activities existing globally and merely checking prop presence;
+  - revised the design to register Prop-owned declarative Activity Offers interpreted by bounded game primitives, with data-only packs recommended and genuinely new engine primitives routed through app updates or separately permissioned plugins;
+  - corrected current `poolRing` product identity to the small portable Kiddie Pool that serves as the Pool Day pool, not a separate flotation ring;
+  - no Prop Pack schema, source migration, purchase/download path, Environmental Prop implementation, or code-plugin authority was admitted.
+- `2026-08-30` M2-R2 owner feedback and correction re-spec:
+  - screenshot/trial showed the sequence may function, but one-to-three-loop placeholder beats are too short to identify and the character badge collapses changing semantic beats to internal `Hygiene`;
+  - source trace found the badge reads StateRuntime state/overlay instead of existing Core Day context, while the stuck startup speech is explained by base/isolated `alwaysShowBubble=true` overriding the freshness timer;
+  - drafted M2-R2-C1: 29.475-second brushing / approximately 40.325-second full preview, three-line Activity + Phase/Behavior + Animation badge, and six-second default auto-expiry with explicit Pin preserved;
+  - drafted the separate Environmental Props design for persistent position/rotation/layout groups, player and optional schedule deployment, capability anchors, and bed/vanity/table/pool starter contracts;
+  - no correction source, correction spend, Environmental Prop implementation, later Morning work, or art/pipeline work began.
+- `2026-08-29` M2-R2 Build Gate:
+  - added a validated internal Morning Brush graph and extended the accepted semantic runtime through Preparing, Engaged, and Finishing with required Behavior counts and full-loop fences;
+  - added a held Hygiene presentation state, clearly labeled SVG station placeholder, exact Morning Brush tray lifecycle, event-driven placeholder-aware `Now`, and terminal/cancel cleanup;
+  - witnessed RED/GREEN across config, graph, timing, cleanup, invalid presentation, runtime composition, held state, asset, renderer, Status, and tray seams;
+  - five targeted lanes, `npm run check`, acceptance `32/32`, `git diff --check`, exact scope `20/20`, and isolated app startup/tray/renderer health passed;
+  - visible app/runtime change delivered; Mic happy + stop/restart observation is pending, and no later Morning/art work is admitted.
+- `2026-08-29` M2-R2 approval/admission:
+  - Mic gave `GO M2-R2` on the exact Morning Brush placeholder contract;
+  - Spec Gate passed; Gear 1 implementation admitted with dispatches `0 / 0` and correction `0 / 1`;
+  - Getting Dressed, Breakfast, final art, 2DFactory, compositing, 16-direction, purchase, commit, and push remain unadmitted.
+- `2026-08-29` M2-R2 Owner Value Contract draft:
+  - proposed one player-visible `Sleep/Waking Up -> Brushing Teeth` preview with Preparing, Engaged, and Finishing, existing clips as explicitly labeled placeholders, and a reversible hygiene-station vignette;
+  - locked a 90-second semantic Activity (`15 / 60 / 15`) and current-placeholder presentation at 11.925 seconds, producing an approximately 22.775-second total preview labeled `~23s`;
+  - locked event-driven seven-row `Now`, honest partial completion before Getting Dressed, stop/restart residue cleanup, exact edit surface, deterministic/full/scope proof, Gear 1, and dispatches `0 / 0`;
+  - no source, final art, 2DFactory purchase/use, compositing, 16-direction, Getting Dressed, Breakfast, or correction spend began; contract awaits Mic approval.
+- `2026-08-29` M2-R1-C1 owner acceptance:
+  - Mic explicitly returned `GO` on the corrected happy + stop/restart card;
+  - no screenshot or copied Status transcript was supplied, so the owner ruling remains separately attributed from automated proof;
+  - M2-R1 is terminal accepted, M2-R2 is unadmitted/unstarted, and no visible app/runtime change was added during acceptance recording.
+- `2026-08-29` M2-R1-C1 Build Gate:
+  - added first-class Sleep Block/Sleeping and Morning Routine/Waking Up snapshots with Stirring/Stir Awake/Fidget, Rising/Get Up/GetUp, and Settling/Settle Ready/IdleReady;
+  - replaced internal WakeUp phase timers with a held presentation state, derived loop durations from manifest frame/FPS facts, and paused/resumed preview time behind complete-loop fences;
+  - added one event-driven seven-row `Now` card, truthful cancelled/completed terminals, and separate `Developer Behavior` diagnostics with no duplicate Core Day authority;
+  - witnessed five semantic RED/GREEN tracers; targeted lanes, `npm run check`, acceptance `31/31`, `git diff --check`, exact scope `16/16`, and isolated app startup/tray/renderer health passed;
+  - visible app/runtime change delivered; corrected Mic happy + stop/restart observation is pending, and no later M2/art work is admitted.
+- `2026-08-29` M2-R1-C1 approval/admission:
+  - Mic gave `GO M2-R1-C1` on the exact semantic timing and truthful Status contract;
+  - correction Spec Gate passed; Gear 1 implementation admitted with dispatches `0 / 0` and correction `1 / 1`;
+  - M2-R2, art/pipeline work, purchase, commit, and push remain unadmitted.
+- `2026-08-29` M2-R1-C1 correction specification:
+  - drafted an exact 180-second semantic Waking Up model: 90 seconds Stirring, one zero-budget one-cycle Get Up bridge, and 90 seconds Settling;
+  - locked current-placeholder preview fences at three `Fidget` loops, one `GetUp` cycle, and two `IdleReady` loops, producing 5.85 seconds waking and approximately 10.85 seconds including Sleep while preview time pauses behind visual fences;
+  - specified one event-driven seven-row `Now` card, terminal stale-field clearing, `Developer Behavior` separation, partial-preview completion truth, exact edit surface, recovery card, and deterministic lanes;
+  - contract is ready for Mic approval; no source, correction spend, visible app change, purchase, or later run began.
+- `2026-08-29` M2 Morning Routine and modular art Gate 0 approval:
+  - Mic approved Breakfast as a separate Routine and the initial `Waking Up -> Brushing Teeth in sleepwear -> Getting Dressed -> Breakfast` order;
+  - approved Behavior-owned semantic timing, Preparing/Engaged/Finishing hygiene flow, canonical standing hygiene at a temporary sink station, and animation-family-gated outfit compatibility;
+  - approved a five-clip first hygiene art wave, an 8-direction 2DFactory interchange proof before a separate 16-direction slice, and runtime modular compositing with build-time precomposition fallback;
+  - no visible app/runtime change, source correction, plugin purchase, final art production, or later M2 run was admitted; the exact M2-R1 correction contract is next.
+- `2026-08-29` M2 Core Day / Run 1 owner feedback:
+  - Mic reported the wake preview and stop/restart behavior performed as expected;
+  - Status exposed two confusing `Behavior Runtime` surfaces, did not visibly track the sequence as expected, and felt redundant/inaccurate;
+  - architecture audit confirmed the locked `Routine -> Activity -> Phase -> Behavior -> Animation` hierarchy is not yet represented by Core Day: Run 1 currently maps Routine directly into internal FSM State/phase and Animation;
+  - the 11-second tracer couples accelerated scheduler windows to wall-clock StateRuntime phases, so its 1.5/2.5/2 second values are preview proof, not final life/Behavior duration authority;
+  - M2-R1 moved to `iterating`; visible app code was not changed during this feedback audit, and no correction or later M2 run is admitted.
+- `2026-08-29` M2 Core Day / Run 1 Build Gate:
+  - delivered a real tray-started 11-second scheduled wake preview driven by the accepted preview clock and Life scheduler;
+  - added held `Sleep`, phased `WakeUp/stir -> rise -> ready`, terminal Idle recovery, dynamic stop/restart, quit cleanup, and Core Day Status mode/current/next visibility;
+  - witnessed vertical RED/GREEN tracers for lifecycle, cancellation, routine presentation, phased state timing, tray/Status wiring, and mode observability;
+  - targeted checks, full `npm run check`, acceptance `31/31`, `git diff --check`, exact changed-path scope `13/13`, and isolated app startup passed;
+  - visible app/runtime change delivered; Primea verified isolated startup and the visible pet, while ordered phase appearance plus stop/restart remain Mic's Acceptance checkpoint; no later M2 run is admitted.
+- `2026-08-29` M2 Core Day / Run 1 admission:
+  - selected Gear 1 Direct with zero independent dispatches and one bounded correction maximum;
+  - passed the M2 Spec Gate for one real-app tray-started `Sleep -> WakeUp/stir -> WakeUp/rise -> WakeUp/ready -> Idle` checkpoint;
+  - locked dynamic stop/restart recovery, Core Day current/next Status fields, exact edit surface, full verification lanes, and the owner stop before any later M2 run;
+  - baseline `npm run check` passed before source edits;
+  - no visible app/runtime change yet; M2-R1 implementation is the active next action.
 - `2026-08-28` M1-R3 owner acceptance / milestone M1 closure:
   - Mic explicitly reported `GO` on the exact M1-R3 happy/failure card; no command transcript was pasted, so the receipt preserves that owner ruling separately from the recorded automated happy, invalid, repeat, full-check, acceptance, hash, and scope evidence;
   - M1-R3 and milestone M1 are terminal accepted; no production app/runtime integration or visible app change was added during acceptance;

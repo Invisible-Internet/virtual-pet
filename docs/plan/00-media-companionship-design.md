@@ -46,7 +46,7 @@ Examples:
 - Sleep Block
 - Free Time
 
-A Routine may sequence or choose several Activities. Breakfast may run `Getting Ready -> Eating -> Relaxing`; Evening Leisure may choose Watching, Listening, Playing, or Relaxing.
+A Routine may sequence or choose several Activities. For Core Day, Morning Routine initially runs `Waking Up -> Brushing Teeth -> Getting Dressed`; Breakfast is a separate Routine containing `Prepare Breakfast -> Eat Breakfast -> Clean Up`, with optional Relaxing. Evening Leisure may choose Watching, Listening, Playing, or Relaxing.
 
 ### Activity — what she is doing now
 

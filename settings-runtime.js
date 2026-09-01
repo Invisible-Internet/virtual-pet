@@ -360,7 +360,7 @@ function buildDefaultSettings(projectRoot) {
       quickProps: [],
     },
     dialog: {
-      alwaysShowBubble: true,
+      alwaysShowBubble: false,
     },
   };
 }

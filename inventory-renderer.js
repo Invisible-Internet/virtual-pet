@@ -16,7 +16,7 @@ const DEFAULT_SHELL_STATE = Object.freeze({
     hasPoolRing: false,
   }),
   dialog: Object.freeze({
-    alwaysShowBubble: true,
+    alwaysShowBubble: false,
   }),
   roaming: Object.freeze({
     mode: "desktop",
@@ -89,7 +89,7 @@ function normalizeShellState(payload = {}) {
       hasPoolRing: quickProps.includes("poolRing"),
     },
     dialog: {
-      alwaysShowBubble: dialog.alwaysShowBubble !== false,
+      alwaysShowBubble: dialog.alwaysShowBubble === true,
     },
     roaming: {
       mode: roaming.mode === "zone" ? "zone" : "desktop",

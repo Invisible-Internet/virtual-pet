@@ -1,0 +1,245 @@
+{
+  "version": 1,
+  "dateKey": "2026-08-29",
+  "dailySeed": "m2-r4-full-day-skeleton-preview",
+  "previewRate": 60,
+  "acceptedMorningPresentationMs": 68900,
+  "declaredPresentationBudgetMs": 143200,
+  "prelude": {
+    "id": "sleep-prelude-anchor",
+    "routineId": "sleep_prelude",
+    "routineLabel": "Sleep Block",
+    "startOffsetMs": 0,
+    "durationMs": 300000
+  },
+  "anchors": [
+    {
+      "anchorNumber": 1,
+      "id": "morning-routine-anchor",
+      "routineId": "morning_routine",
+      "routineLabel": "Morning Routine",
+      "startOffsetMs": 300000,
+      "durationMs": 1800000,
+      "activityKind": "accepted_morning"
+    },
+    {
+      "anchorNumber": 2,
+      "id": "breakfast-anchor",
+      "routineId": "breakfast",
+      "routineLabel": "Breakfast",
+      "startOffsetMs": 2100000,
+      "durationMs": 1800000,
+      "activityKind": "meal",
+      "mealVariant": "breakfast"
+    },
+    {
+      "anchorNumber": 3,
+      "id": "morning-hobby-work-anchor",
+      "routineId": "morning_hobby_work",
+      "routineLabel": "Morning Hobby/Work",
+      "startOffsetMs": 3900000,
+      "durationMs": 14400000,
+      "activityKind": "sustained",
+      "activity": {
+        "activityId": "reading",
+        "activityLabel": "Reading",
+        "phaseId": "engaged",
+        "phaseLabel": "Engaged",
+        "behaviorId": "read_quietly",
+        "behaviorLabel": "Read Quietly",
+        "animationId": "Sit",
+        "behaviorClass": "sustained",
+        "requiredLoops": 6,
+        "overlayId": "book",
+        "presentationStateId": "Reading",
+        "presentationNote": "local schedule placeholder; no title, source, playback, or persistent prop"
+      }
+    },
+    {
+      "anchorNumber": 4,
+      "id": "lunch-anchor",
+      "routineId": "lunch",
+      "routineLabel": "Lunch",
+      "startOffsetMs": 18300000,
+      "durationMs": 3600000,
+      "activityKind": "meal",
+      "mealVariant": "lunch"
+    },
+    {
+      "anchorNumber": 5,
+      "id": "afternoon-hobby-rest-anchor",
+      "routineId": "afternoon_hobby_rest",
+      "routineLabel": "Afternoon Hobby/Rest",
+      "startOffsetMs": 21900000,
+      "durationMs": 16200000,
+      "activityKind": "sustained",
+      "activity": {
+        "activityId": "resting",
+        "activityLabel": "Resting",
+        "phaseId": "engaged",
+        "phaseLabel": "Engaged",
+        "behaviorId": "afternoon_rest",
+        "behaviorLabel": "Afternoon Rest",
+        "animationId": "SitAlt",
+        "behaviorClass": "sustained",
+        "requiredLoops": 6,
+        "overlayId": null,
+        "presentationStateId": "Idle",
+        "presentationNote": "local schedule placeholder; no persistent rest prop"
+      }
+    },
+    {
+      "anchorNumber": 6,
+      "id": "dinner-anchor",
+      "routineId": "dinner",
+      "routineLabel": "Dinner",
+      "startOffsetMs": 38100000,
+      "durationMs": 3600000,
+      "activityKind": "meal",
+      "mealVariant": "dinner"
+    },
+    {
+      "anchorNumber": 7,
+      "id": "evening-leisure-anchor",
+      "routineId": "evening_leisure",
+      "routineLabel": "Evening Leisure",
+      "startOffsetMs": 41700000,
+      "durationMs": 10800000,
+      "activityKind": "sustained",
+      "activity": {
+        "activityId": "listening",
+        "activityLabel": "Listening",
+        "phaseId": "engaged",
+        "phaseLabel": "Engaged",
+        "behaviorId": "listen_quietly",
+        "behaviorLabel": "Listen Quietly",
+        "animationId": "IdleReady",
+        "behaviorClass": "sustained",
+        "requiredLoops": 6,
+        "overlayId": "headphones",
+        "presentationStateId": "MusicChill",
+        "presentationNote": "local schedule placeholder; no title, source, playback, or provider"
+      }
+    },
+    {
+      "anchorNumber": 8,
+      "id": "wind-down-anchor",
+      "routineId": "wind_down",
+      "routineLabel": "Wind-Down",
+      "startOffsetMs": 52500000,
+      "durationMs": 1800000,
+      "activityKind": "sequence",
+      "activity": {
+        "activityId": "getting_ready_for_sleep",
+        "activityLabel": "Getting Ready For Sleep",
+        "presentationStateId": "Idle",
+        "overlayId": null,
+        "presentationNote": "placeholder wind-down; sleepwear switch not in this run; clothing pixels unchanged",
+        "phases": [
+          {
+            "phaseId": "putting_day_away",
+            "phaseLabel": "Putting Day Away",
+            "semanticTargetMs": 120000,
+            "behaviorId": "put_day_away",
+            "behaviorLabel": "Put Day Away",
+            "animationId": "Fidget",
+            "behaviorClass": "finite_repeated",
+            "requiredLoops": 4
+          },
+          {
+            "phaseId": "settling",
+            "phaseLabel": "Settling",
+            "semanticTargetMs": 120000,
+            "behaviorId": "settle_down",
+            "behaviorLabel": "Settle Down",
+            "animationId": "SitDown",
+            "behaviorClass": "finite_repeated",
+            "requiredLoops": 4
+          },
+          {
+            "phaseId": "ready",
+            "phaseLabel": "Ready",
+            "semanticTargetMs": 60000,
+            "behaviorId": "ready_for_sleep",
+            "behaviorLabel": "Ready For Sleep",
+            "animationId": "IdleReady",
+            "behaviorClass": "finite_repeated",
+            "requiredLoops": 3
+          }
+        ]
+      }
+    },
+    {
+      "anchorNumber": 9,
+      "id": "final-sleep-anchor",
+      "routineId": "sleep_block",
+      "routineLabel": "Sleep",
+      "startOffsetMs": 54300000,
+      "durationMs": 7200000,
+      "activityKind": "terminal_sustained",
+      "activity": {
+        "activityId": "sleeping",
+        "activityLabel": "Sleeping",
+        "phaseId": "sustained",
+        "phaseLabel": "Sustained",
+        "behaviorId": "sleep",
+        "behaviorLabel": "Sleep",
+        "animationId": "Sleep",
+        "behaviorClass": "sustained",
+        "requiredLoops": 7,
+        "overlayId": "sleepZ",
+        "presentationStateId": "Sleep",
+        "presentationNote": "placeholder final Sleep; overnight duration and next-day rollover not simulated"
+      }
+    }
+  ],
+  "mealRecipe": {
+    "variants": ["breakfast", "lunch", "dinner"],
+    "targetId": "meal_activity_placeholder",
+    "targetLabel": "Temporary Meal Activity Cue",
+    "overlayId": "mealActivityPlaceholder",
+    "presentationStateId": "Idle",
+    "presentationNote": "MEAL PLACEHOLDER; no food, table, kitchen, inventory, consumable, nutrition, or Environmental Prop",
+    "activities": [
+      {
+        "role": "prepare",
+        "activityIdTemplate": "prepare_{variant}",
+        "activityLabelTemplate": "Prepare {Meal}",
+        "phaseId": "preparing",
+        "phaseLabel": "Preparing",
+        "behaviorIdTemplate": "prepare_{variant}",
+        "behaviorLabelTemplate": "Prepare {Meal}",
+        "animationId": "Fidget",
+        "behaviorClass": "finite_repeated",
+        "semanticTargetMs": 120000,
+        "requiredLoops": 4
+      },
+      {
+        "role": "eat",
+        "activityIdTemplate": "eat_{variant}",
+        "activityLabelTemplate": "Eat {Meal}",
+        "phaseId": "eating",
+        "phaseLabel": "Eating",
+        "behaviorIdTemplate": "eat_{variant}",
+        "behaviorLabelTemplate": "Eat {Meal}",
+        "animationId": "Sit",
+        "behaviorClass": "finite_repeated",
+        "semanticTargetMs": 300000,
+        "requiredLoops": 5
+      },
+      {
+        "role": "clean",
+        "activityIdTemplate": "clean_up",
+        "activityLabelTemplate": "Clean Up",
+        "phaseId": "finishing",
+        "phaseLabel": "Finishing",
+        "behaviorIdTemplate": "clean_{variant}_place",
+        "behaviorLabelTemplate": "Clean {Meal} Place",
+        "animationId": "Fidget",
+        "behaviorClass": "finite_repeated",
+        "semanticTargetMs": 120000,
+        "requiredLoops": 4
+      }
+    ]
+  }
+}

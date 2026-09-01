@@ -8,7 +8,10 @@
     "book",
     "rssCard",
     "poolRing",
-    "sleepZ"
+    "sleepZ",
+    "hygieneStationPlaceholder",
+    "wardrobeStationPlaceholder",
+    "mealActivityPlaceholder"
   ],
   "states": [
     {
@@ -102,7 +105,7 @@
       "kind": "simple",
       "priority": 50,
       "visual": {
-        "clip": "IdleReady",
+        "clip": "Sleep",
         "fallbackClip": "IdleReady",
         "overlay": "sleepZ",
         "label": "sleep"
@@ -110,6 +113,53 @@
       "description": {
         "doingText": "I am asleep for a bit.",
         "readingText": "I am asleep, so I am definitely not reading."
+      }
+    },
+    {
+      "id": "WakeUp",
+      "kind": "simple",
+      "priority": 50,
+      "visual": {
+        "clip": "IdleReady",
+        "fallbackClip": "IdleReady",
+        "label": "waking up"
+      },
+      "description": {
+        "doingTemplate": "I am starting {coreDayLabel}.",
+        "doingFallback": "I am waking up and getting ready.",
+        "readingText": "I am getting ready for the day, not reading."
+      }
+    },
+    {
+      "id": "Hygiene",
+      "kind": "simple",
+      "priority": 50,
+      "visual": {
+        "clip": "IdleReady",
+        "fallbackClip": "IdleReady",
+        "overlay": "hygieneStationPlaceholder",
+        "label": "hygiene placeholder"
+      },
+      "description": {
+        "doingTemplate": "I am in {coreDayActivityLabel}: {coreDayBehaviorLabel}.",
+        "doingFallback": "I am using a temporary hygiene placeholder.",
+        "readingText": "I am getting ready, not reading."
+      }
+    },
+    {
+      "id": "Dressing",
+      "kind": "simple",
+      "priority": 50,
+      "visual": {
+        "clip": "IdleReady",
+        "fallbackClip": "IdleReady",
+        "overlay": "wardrobeStationPlaceholder",
+        "label": "wardrobe placeholder"
+      },
+      "description": {
+        "doingTemplate": "I am in {coreDayActivityLabel}: {coreDayBehaviorLabel}.",
+        "doingFallback": "I am using a temporary wardrobe placeholder.",
+        "readingText": "I am getting dressed, not reading."
       }
     },
     {

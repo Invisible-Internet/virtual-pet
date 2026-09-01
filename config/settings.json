@@ -75,6 +75,6 @@
     "quickProps": []
   },
   "dialog": {
-    "alwaysShowBubble": true
+    "alwaysShowBubble": false
   }
 }

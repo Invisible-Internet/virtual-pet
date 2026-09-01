@@ -87,6 +87,16 @@ function testTrayAndDialogWiring() {
     "conversationHoldActive",
     "renderer shell normalization should include hold state"
   );
+  assertContains(
+    rendererSource,
+    "const DIALOG_BUBBLE_VISIBLE_MS = 6000;",
+    "ordinary speech bubbles should use the approved six-second freshness window"
+  );
+  assertContains(
+    rendererSource,
+    "shouldAlwaysShowBubble() || dialogSurfaceOpen || bubbleIsFresh || thinkingActive",
+    "explicit Pin/dialog/thinking should remain stronger than ordinary freshness"
+  );
 }
 
 function testProactiveSuppressionContract() {

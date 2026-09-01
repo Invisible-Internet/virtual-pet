@@ -10,6 +10,8 @@
 >
 > **Approved media design:** [`00-media-companionship-design.md`](./00-media-companionship-design.md) — locked Routine/Activity/Phase/Behavior/Animation hierarchy and Watching/Listening/Bored/item contracts; each implementation slice remains separately gated.
 >
+> **Environmental props/community boundary:** [`00-environmental-props-design.md`](./00-environmental-props-design.md) — two-tier community model approved: data-only Content/Prop Packs plus separately switched, permissioned Code Plugins; current `poolRing` is the Pool Day Kiddie Pool. Remaining Prop World decisions and every implementation slice remain separately gated.
+>
 > **Execution:** Roadmap direction is authorized; production implementation is not. Each milestone still requires a passed Spec Gate and uses the proportional delivery gear selected by project authority. Status updates belong in repo-root `STATUS.md`, never `AGENTS.md`.
 
 **Goal:** Produce a coherent, testable Steam demo of a living AI desktop companion: one authored heroine with an autonomous real-time daily life, expressive physical interaction, text and voice conversation, optional agent embodiment, and an internal content-pack system demonstrated by a Pool Day showcase.

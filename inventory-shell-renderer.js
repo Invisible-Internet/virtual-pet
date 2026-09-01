@@ -39,8 +39,9 @@ const OBSERVABILITY_ACTION_IDS = Object.freeze({
 const DEFAULT_SHELL_STATE = Object.freeze({
   wardrobe: Object.freeze({ activeAccessories: Object.freeze([]), hasHeadphones: false }),
   inventory: Object.freeze({ quickProps: Object.freeze([]), hasPoolRing: false }),
-  dialog: Object.freeze({ alwaysShowBubble: true }),
+  dialog: Object.freeze({ alwaysShowBubble: false }),
   roaming: Object.freeze({ mode: "desktop", zone: "desk-center", zoneRect: null }),
+  coreDay: Object.freeze({ status: "idle", outcome: null, cancelReason: null, semantic: null }),
   inventoryUi: Object.freeze({ open: false, activeTab: TAB_IDS.inventory }),
   tray: Object.freeze({ available: false, supported: true, error: null }),
   devFallback: Object.freeze({
@@ -287,6 +288,92 @@ function normalizeStringArray(value) {
   return normalized;
 }
 
+function normalizeCoreDaySnapshot(value) {
+  const coreDay = value && typeof value === "object" ? value : {};
+  const semantic = coreDay.semantic && typeof coreDay.semantic === "object"
+    ? coreDay.semantic
+    : null;
+  return {
+    status: typeof coreDay.status === "string" ? coreDay.status : "idle",
+    outcome: typeof coreDay.outcome === "string" ? coreDay.outcome : null,
+    cancelReason: typeof coreDay.cancelReason === "string" ? coreDay.cancelReason : null,
+    mode: typeof coreDay.mode === "string" ? coreDay.mode : null,
+    rate: Number.isFinite(Number(coreDay.rate)) ? Number(coreDay.rate) : 0,
+    clockPaused: Boolean(coreDay.clockPaused),
+    revision: Number.isFinite(Number(coreDay.revision))
+      ? Math.max(0, Math.round(Number(coreDay.revision)))
+      : 0,
+    anchorNumber: Number.isFinite(Number(coreDay.anchorNumber))
+      ? Math.max(0, Math.floor(Number(coreDay.anchorNumber)))
+      : null,
+    anchorCount: Number.isFinite(Number(coreDay.anchorCount))
+      ? Math.max(0, Math.floor(Number(coreDay.anchorCount)))
+      : null,
+    anchorPositionLabel:
+      typeof coreDay.anchorPositionLabel === "string" ? coreDay.anchorPositionLabel : null,
+    anchorAdvanceReason:
+      typeof coreDay.anchorAdvanceReason === "string" ? coreDay.anchorAdvanceReason : null,
+    semantic: semantic
+      ? {
+          sessionStatus: typeof semantic.sessionStatus === "string" ? semantic.sessionStatus : "idle",
+          routineLabel: typeof semantic.routineLabel === "string" ? semantic.routineLabel : null,
+          activityLabel: typeof semantic.activityLabel === "string" ? semantic.activityLabel : null,
+          phaseLabel: typeof semantic.phaseLabel === "string" ? semantic.phaseLabel : null,
+          behaviorLabel: typeof semantic.behaviorLabel === "string" ? semantic.behaviorLabel : null,
+          animationId: typeof semantic.animationId === "string" ? semantic.animationId : null,
+          animationLabel: typeof semantic.animationLabel === "string" ? semantic.animationLabel : null,
+          targetId: typeof semantic.targetId === "string" ? semantic.targetId : null,
+          targetLabel: typeof semantic.targetLabel === "string" ? semantic.targetLabel : null,
+          targetAcquired: Boolean(semantic.targetAcquired),
+          stationActive: Boolean(semantic.stationActive),
+          overlayId: typeof semantic.overlayId === "string" ? semantic.overlayId : null,
+          presentationNote:
+            typeof semantic.presentationNote === "string" ? semantic.presentationNote : null,
+          mealVariant: typeof semantic.mealVariant === "string" ? semantic.mealVariant : null,
+          anchorNumber: Number.isFinite(Number(semantic.anchorNumber))
+            ? Math.max(0, Math.floor(Number(semantic.anchorNumber)))
+            : null,
+          anchorCount: Number.isFinite(Number(semantic.anchorCount))
+            ? Math.max(0, Math.floor(Number(semantic.anchorCount)))
+            : null,
+          confirmationFenceComplete: Boolean(semantic.confirmationFenceComplete),
+          finalSleepEntered: Boolean(semantic.finalSleepEntered),
+          completionLabel:
+            typeof semantic.completionLabel === "string" ? semantic.completionLabel : null,
+          placeholderSummary:
+            typeof semantic.placeholderSummary === "string" ? semantic.placeholderSummary : null,
+          outfitChangeState:
+            typeof semantic.outfitChangeState === "string" ? semantic.outfitChangeState : null,
+          clothingPixelsChanged:
+            typeof semantic.clothingPixelsChanged === "boolean"
+              ? semantic.clothingPixelsChanged
+              : null,
+          persistence: typeof semantic.persistence === "string" ? semantic.persistence : null,
+          fromOutfitLabel:
+            typeof semantic.fromOutfitLabel === "string" ? semantic.fromOutfitLabel : null,
+          toOutfitLabel:
+            typeof semantic.toOutfitLabel === "string" ? semantic.toOutfitLabel : null,
+          heldCondition: typeof semantic.heldCondition === "string" ? semantic.heldCondition : null,
+          semanticElapsedMs: Number.isFinite(Number(semantic.semanticElapsedMs))
+            ? Math.max(0, Number(semantic.semanticElapsedMs))
+            : null,
+          semanticTargetMs: Number.isFinite(Number(semantic.semanticTargetMs))
+            ? Math.max(0, Number(semantic.semanticTargetMs))
+            : null,
+          completedLoops: Number.isFinite(Number(semantic.completedLoops))
+            ? Math.max(0, Math.floor(Number(semantic.completedLoops)))
+            : null,
+          requiredLoops: Number.isFinite(Number(semantic.requiredLoops))
+            ? Math.max(0, Math.floor(Number(semantic.requiredLoops)))
+            : null,
+          previewTimePaused: Boolean(semantic.previewTimePaused),
+          nextLabel: typeof semantic.nextLabel === "string" ? semantic.nextLabel : null,
+          outcome: typeof semantic.outcome === "string" ? semantic.outcome : null,
+        }
+      : null,
+  };
+}
+
 function sanitizeSetupFactText(value) {
   if (typeof value !== "string") return "";
   return value.replace(/\|/g, "/").replace(/\s+/g, " ").trim();
@@ -361,12 +448,13 @@ function normalizeShellState(payload = {}) {
   return {
     wardrobe: { activeAccessories, hasHeadphones: activeAccessories.includes("headphones") },
     inventory: { quickProps, hasPoolRing: quickProps.includes("poolRing") },
-    dialog: { alwaysShowBubble: dialog.alwaysShowBubble !== false },
+    dialog: { alwaysShowBubble: dialog.alwaysShowBubble === true },
     roaming: {
       mode: roaming.mode === "zone" ? "zone" : "desktop",
       zone: typeof roaming.zone === "string" && roaming.zone.trim() ? roaming.zone.trim() : "desk-center",
       zoneRect,
     },
+    coreDay: normalizeCoreDaySnapshot(payload?.coreDay),
     inventoryUi: {
       open: Boolean(inventoryUi.open),
       activeTab:
@@ -1223,6 +1311,92 @@ function buildSettingsCard(label, row, details, { subjectId = "", selected = fal
   return `<article class="${classes.join(" ")}"${selectionAttrs}><div class="settings-card-header"><div><h3>${escapeHtml(label)}</h3><span class="settings-card-note">${escapeHtml(formatReason(row.reason))}</span></div><span class="state-pill" data-state="${escapeHtml(row.state)}">${escapeHtml(row.state)}</span></div><div class="settings-detail-list">${detailMarkup}</div>${extraMarkup}${actionsMarkup}</article>`;
 }
 
+function formatCoreDayNowTiming(coreDay, semantic) {
+  if (coreDay.status === "cancelled") {
+    return `Cancelled: ${formatReason(coreDay.cancelReason || "manual_stop")}`;
+  }
+  if (coreDay.status === "completed") {
+    return "Preview scope complete";
+  }
+  if (!semantic) return "Core Day not active";
+  const timingParts = [];
+  if (coreDay.anchorPositionLabel) {
+    timingParts.push(coreDay.anchorPositionLabel);
+  }
+  if (coreDay.mode === "full_day_skeleton_preview") {
+    timingParts.push(`${coreDay.rate || 0}x preview`);
+  }
+  if (semantic.heldCondition === "routine_boundary") {
+    timingParts.push("Held by scheduler Routine boundary");
+  } else if (semantic.heldCondition === "routine_complete_hold") {
+    timingParts.push("Routine complete · awaiting preview anchor advance");
+  } else if (semantic.previewTimePaused) {
+    timingParts.push(`Presenting ${semantic.completedLoops || 0}/${semantic.requiredLoops || 0} loops · preview time paused`);
+  } else if (semantic.semanticTargetMs != null) {
+    const elapsedSeconds = Math.round((semantic.semanticElapsedMs || 0) / 1000);
+    const targetSeconds = Math.round(semantic.semanticTargetMs / 1000);
+    timingParts.push(`Semantic ${elapsedSeconds}s/${targetSeconds}s · ${semantic.completedLoops || 0}/${semantic.requiredLoops || 0} loops`);
+  } else {
+    timingParts.push(coreDay.mode === "wake_preview" ? `${coreDay.rate || 0}x preview` : "Active");
+  }
+  if (coreDay.anchorAdvanceReason === "preview anchor advance") {
+    timingParts.push("preview anchor advance");
+  }
+  return timingParts.join(" · ");
+}
+
+function buildCoreDayNowCard() {
+  const coreDay = latestShellState.coreDay || DEFAULT_SHELL_STATE.coreDay;
+  const semantic = coreDay.semantic;
+  const isRunning =
+    coreDay.status === "running" &&
+    (semantic?.sessionStatus === "running" || semantic?.sessionStatus === "routine_complete_hold");
+  const terminalHeadline =
+    coreDay.status === "cancelled"
+      ? "Core Day preview cancelled -> Ambient"
+      : coreDay.status === "completed"
+        ? coreDay.mode === "full_day_skeleton_preview"
+          ? "Full-Day Skeleton preview complete -> Ambient · final Sleep entered · meal/activity/outfit art remains placeholder"
+          : coreDay.mode === "morning_dress_preview"
+            ? "Morning Routine placeholder preview complete -> Ambient · outfit change remains placeholder"
+            : coreDay.mode === "morning_brush_preview"
+              ? "Morning Brush preview complete -> Ambient"
+              : "Wake preview complete -> Ambient"
+        : "Core Day not active";
+  return buildSettingsCard(
+    "Now",
+    {
+      state: isRunning ? "healthy" : coreDay.status === "cancelled" ? "degraded" : "unknown",
+      reason: isRunning
+        ? "live semantic activity"
+        : coreDay.status === "completed"
+          ? "preview scope complete"
+          : coreDay.status === "cancelled"
+            ? coreDay.cancelReason || "manual stop"
+            : "core day not active",
+    },
+    [
+      { label: "Routine", value: isRunning ? formatText(semantic.routineLabel) : terminalHeadline },
+      { label: "Activity", value: isRunning ? formatText(semantic.activityLabel) : "Not active" },
+      { label: "Phase", value: isRunning ? formatText(semantic.phaseLabel) : "Not active" },
+      { label: "Behavior", value: isRunning ? formatText(semantic.behaviorLabel) : "Not active" },
+      {
+        label: "Animation",
+        value: isRunning
+          ? formatText(semantic.animationLabel || semantic.animationId)
+          : "Not active",
+      },
+      { label: "Timing", value: formatCoreDayNowTiming(coreDay, semantic) },
+      {
+        label: "Next",
+        value: isRunning
+          ? formatText(semantic.nextLabel, "Ambient")
+          : formatText(semantic?.nextLabel || "Ambient"),
+      },
+    ]
+  );
+}
+
 function buildCanonicalSubjectButtons(localFiles, openClawFiles) {
   const buttons = [
     `<button class="preview-tab-button ${activeObservabilitySubjectId === "canonicalFiles/local" ? "is-active" : ""}" type="button" data-subject-id="canonicalFiles/local">Local Details</button>`,
@@ -1248,7 +1422,7 @@ function renderObservability() {
     latestObservabilityDetail = null;
     if (overviewContainer) overviewContainer.innerHTML = "";
     const placeholder = '<article class="settings-card"><h3>Waiting For Refresh</h3><span class="settings-card-note">Open the Status tab and press Refresh to load the first observability snapshot.</span></article>';
-    if (runtimeRowsContainer) runtimeRowsContainer.innerHTML = placeholder;
+    if (runtimeRowsContainer) runtimeRowsContainer.innerHTML = `${buildCoreDayNowCard()}${placeholder}`;
     if (configRowsContainer) configRowsContainer.innerHTML = placeholder;
     return;
   }
@@ -1262,6 +1436,7 @@ function renderObservability() {
   }
   if (runtimeRowsContainer) {
     runtimeRowsContainer.innerHTML = [
+      buildCoreDayNowCard(),
       buildSettingsCard(
         "OpenClaw Bridge",
         rows.bridge || {},
@@ -1305,7 +1480,7 @@ function renderObservability() {
         }
       ),
       buildSettingsCard(
-        "Behavior Runtime",
+        "Developer Behavior",
         rows.behavior || {},
         [
           { label: "Roam Mode", value: formatText(rows.behavior?.roamMode, "desktop") },
@@ -1324,6 +1499,7 @@ function renderObservability() {
           },
           { label: "Fallback", value: formatText(rows.behavior?.fallbackReason, "none") },
           { label: "Window Fallback", value: formatText(rows.behavior?.windowAvoidFallback, "none") },
+
           {
             label: "Watch Behavior",
             value: rows.behavior?.watchBehaviorActive

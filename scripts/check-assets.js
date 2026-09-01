@@ -5,6 +5,24 @@ const path = require("path");
 
 const PROJECT_ROOT = path.join(__dirname, "..");
 const CHARACTERS_ROOT = path.join(PROJECT_ROOT, "assets", "characters");
+const HYGIENE_PLACEHOLDER_PATH = path.join(
+  PROJECT_ROOT,
+  "assets",
+  "overlays",
+  "hygiene-station-placeholder.svg"
+);
+const WARDROBE_PLACEHOLDER_PATH = path.join(
+  PROJECT_ROOT,
+  "assets",
+  "overlays",
+  "wardrobe-station-placeholder.svg"
+);
+const MEAL_PLACEHOLDER_PATH = path.join(
+  PROJECT_ROOT,
+  "assets",
+  "overlays",
+  "meal-activity-placeholder.svg"
+);
 const REQUIRED_DIRECTIONS = Object.freeze([
   "Down",
   "DownRight",
@@ -224,6 +242,37 @@ function main() {
 
   for (const characterDir of characterDirs) {
     checkCharacter(characterDir);
+  }
+
+  if (!fs.existsSync(HYGIENE_PLACEHOLDER_PATH)) {
+    fail("Missing assets/overlays/hygiene-station-placeholder.svg");
+  }
+  const hygienePlaceholder = fs.readFileSync(HYGIENE_PLACEHOLDER_PATH, "utf8");
+  if (!hygienePlaceholder.includes("<svg") || !hygienePlaceholder.includes("HYGIENE PLACEHOLDER")) {
+    fail("Hygiene station placeholder must be an SVG with an honest placeholder label.");
+  }
+  if (!fs.existsSync(WARDROBE_PLACEHOLDER_PATH)) {
+    fail("Missing assets/overlays/wardrobe-station-placeholder.svg");
+  }
+  const wardrobePlaceholder = fs.readFileSync(WARDROBE_PLACEHOLDER_PATH, "utf8");
+  if (
+    !wardrobePlaceholder.includes("<svg") ||
+    !wardrobePlaceholder.includes("WARDROBE PLACEHOLDER") ||
+    !wardrobePlaceholder.includes("sleepwear -&gt; day outfit")
+  ) {
+    fail("Wardrobe station placeholder must be an SVG with honest unchanged-outfit labeling.");
+  }
+  if (!fs.existsSync(MEAL_PLACEHOLDER_PATH)) {
+    fail("Missing assets/overlays/meal-activity-placeholder.svg");
+  }
+  const mealPlaceholder = fs.readFileSync(MEAL_PLACEHOLDER_PATH, "utf8");
+  if (
+    !mealPlaceholder.includes("<svg") ||
+    !mealPlaceholder.includes("MEAL PLACEHOLDER") ||
+    !mealPlaceholder.includes("no food") ||
+    !mealPlaceholder.includes("no inventory")
+  ) {
+    fail("Meal Activity placeholder must be an SVG with honest no-food/no-inventory labeling.");
   }
 
   console.log("[assets] checks passed");

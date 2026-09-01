@@ -1,0 +1,95 @@
+{
+  "version": 1,
+  "activityId": "get_dressed",
+  "activityLabel": "Getting Dressed",
+  "routineId": "morning_routine",
+  "semanticTargetMs": 150000,
+  "targetId": "wardrobe_station_placeholder",
+  "targetLabel": "Temporary Wardrobe Station",
+  "overlayId": "wardrobeStationPlaceholder",
+  "presentationNote": "placeholder wardrobe presentation; clothing appearance unchanged",
+  "outfitChangeState": "placeholder_only",
+  "clothingPixelsChanged": false,
+  "persistence": "none",
+  "fromOutfitLabel": "Sleepwear",
+  "toOutfitLabel": "Core Day Outfit",
+  "phases": [
+    {
+      "phaseId": "preparing",
+      "phaseLabel": "Preparing",
+      "semanticTargetMs": 30000,
+      "behaviors": [
+        {
+          "behaviorId": "settle_at_wardrobe",
+          "behaviorLabel": "Settle At Wardrobe",
+          "animationId": "IdleReady",
+          "behaviorClass": "one_shot_bridge",
+          "requiredLoops": 3
+        },
+        {
+          "behaviorId": "choose_day_outfit",
+          "behaviorLabel": "Choose Day Outfit",
+          "animationId": "Fidget",
+          "behaviorClass": "finite_repeated",
+          "requiredLoops": 4
+        }
+      ]
+    },
+    {
+      "phaseId": "changing",
+      "phaseLabel": "Changing",
+      "semanticTargetMs": 90000,
+      "behaviors": [
+        {
+          "behaviorId": "step_to_changing_spot",
+          "behaviorLabel": "Step To Changing Spot",
+          "animationId": "IdleReady",
+          "behaviorClass": "one_shot_bridge",
+          "requiredLoops": 3
+        },
+        {
+          "behaviorId": "change_clothes",
+          "behaviorLabel": "Change Clothes",
+          "animationId": "Fidget",
+          "behaviorClass": "finite_repeated",
+          "requiredLoops": 5
+        },
+        {
+          "behaviorId": "step_out_ready",
+          "behaviorLabel": "Step Out Ready",
+          "animationId": "IdleReady",
+          "behaviorClass": "one_shot_bridge",
+          "requiredLoops": 3
+        }
+      ]
+    },
+    {
+      "phaseId": "finishing",
+      "phaseLabel": "Finishing",
+      "semanticTargetMs": 30000,
+      "behaviors": [
+        {
+          "behaviorId": "check_fit",
+          "behaviorLabel": "Check Fit",
+          "animationId": "Fidget",
+          "behaviorClass": "finite_repeated",
+          "requiredLoops": 4
+        },
+        {
+          "behaviorId": "fold_sleepwear",
+          "behaviorLabel": "Fold Sleepwear",
+          "animationId": "IdleReady",
+          "behaviorClass": "one_shot_bridge",
+          "requiredLoops": 3
+        },
+        {
+          "behaviorId": "ready_for_breakfast",
+          "behaviorLabel": "Ready For Breakfast",
+          "animationId": "IdleReady",
+          "behaviorClass": "one_shot_bridge",
+          "requiredLoops": 3
+        }
+      ]
+    }
+  ]
+}

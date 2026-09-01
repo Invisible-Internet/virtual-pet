@@ -100,6 +100,41 @@ function run() {
         toDisplayId: "1002",
         recordedAtMs: 1700000001400,
       },
+      coreDay: {
+        status: "running",
+        mode: "wake_preview",
+        rate: 60,
+        currentRoutineId: "morning_routine",
+        currentRoutineLabel: "Morning Routine",
+        nextRoutineId: null,
+        nextRoutineLabel: null,
+        revision: 1,
+        semantic: {
+          sessionStatus: "running",
+          routineId: "morning_routine",
+          routineLabel: "Morning Routine",
+          activityId: "brush_teeth",
+          activityLabel: "Brushing Teeth",
+          phaseId: "engaged",
+          phaseLabel: "Engaged",
+          behaviorId: "brush_teeth_a",
+          behaviorLabel: "Brush Teeth - Block A",
+          animationId: "Fidget",
+          animationLabel: "Fidget (placeholder for Brush Teeth - Block A)",
+          targetId: "bathroom_sink_placeholder",
+          targetLabel: "Temporary Hygiene Station",
+          targetAcquired: true,
+          stationActive: true,
+          overlayId: "hygieneStationPlaceholder",
+          presentationNote: "placeholder hygiene presentation",
+          semanticElapsedMs: 90000,
+          semanticTargetMs: 180000,
+          completedLoops: 1,
+          requiredLoops: 3,
+          previewTimePaused: true,
+          nextLabel: "Rising / Get Up",
+        },
+      },
     },
     memorySnapshot: {
       requestedAdapterMode: "obsidian",
@@ -233,6 +268,124 @@ function run() {
     "behavior row should include one active avoided display"
   );
   assertEqual(
+    healthy.rows.behavior.coreDayStatus,
+    "running",
+    "behavior row should expose the active Core Day preview status"
+  );
+  assertEqual(
+    healthy.rows.behavior.coreDayCurrentRoutineLabel,
+    "Morning Routine",
+    "behavior row should expose the active Core Day routine"
+  );
+  assertEqual(
+    healthy.rows.behavior.coreDaySemantic.activityLabel,
+    "Brushing Teeth",
+    "behavior normalization should preserve the semantic Activity"
+  );
+  assertEqual(
+    healthy.rows.behavior.coreDaySemantic.previewTimePaused,
+    true,
+    "behavior normalization should preserve the preview presentation fence"
+  );
+  assertEqual(
+    healthy.rows.behavior.coreDaySemantic.animationLabel,
+    "Fidget (placeholder for Brush Teeth - Block A)",
+    "behavior normalization should preserve honest placeholder Animation copy"
+  );
+  assertEqual(
+    healthy.rows.behavior.coreDaySemantic.stationActive,
+    true,
+    "behavior normalization should preserve active station lifecycle"
+  );
+  const dressingObservability = buildObservabilitySnapshot({
+    behaviorSnapshot: {
+      roamMode: "zone",
+      coreDay: {
+        status: "running",
+        mode: "morning_dress_preview",
+        semantic: {
+          sessionStatus: "running",
+          activityId: "get_dressed",
+          activityLabel: "Getting Dressed",
+          outfitChangeState: "placeholder_only",
+          clothingPixelsChanged: false,
+          persistence: "none",
+          fromOutfitLabel: "Sleepwear",
+          toOutfitLabel: "Core Day Outfit",
+        },
+      },
+    },
+  });
+  assertEqual(
+    dressingObservability.rows.behavior.coreDaySemantic.outfitChangeState,
+    "placeholder_only",
+    "behavior normalization should preserve the no-real-outfit boundary"
+  );
+  const fullDayObservability = buildObservabilitySnapshot({
+    behaviorSnapshot: {
+      roamMode: "zone",
+      coreDay: {
+        status: "running",
+        mode: "full_day_skeleton_preview",
+        rate: 60,
+        currentRoutineId: "lunch",
+        currentRoutineLabel: "Lunch",
+        nextRoutineId: "afternoon_hobby_rest",
+        nextRoutineLabel: "Afternoon Hobby/Rest",
+        anchorNumber: 4,
+        anchorCount: 9,
+        anchorPositionLabel: "Anchor 4/9",
+        anchorAdvanceReason: "preview anchor advance",
+        semantic: {
+          sessionStatus: "running",
+          routineId: "lunch",
+          routineLabel: "Lunch",
+          activityId: "eat_lunch",
+          activityLabel: "Eat Lunch",
+          phaseId: "eating",
+          phaseLabel: "Eating",
+          behaviorId: "eat_lunch",
+          behaviorLabel: "Eat Lunch",
+          animationId: "Sit",
+          animationLabel: "Sit (placeholder for Eat Lunch)",
+          mealVariant: "lunch",
+          anchorNumber: 4,
+          anchorCount: 9,
+          heldCondition: "routine_boundary",
+          confirmationFenceComplete: true,
+          nextLabel: "Afternoon Hobby/Rest / Resting",
+        },
+      },
+    },
+  });
+  assertEqual(fullDayObservability.rows.behavior.coreDayAnchorNumber, 4, "observability should preserve Anchor N/9");
+  assertEqual(fullDayObservability.rows.behavior.coreDayAnchorCount, 9, "observability should preserve the anchor count");
+  assertEqual(
+    fullDayObservability.rows.behavior.coreDayAnchorAdvanceReason,
+    "preview anchor advance",
+    "observability should preserve scheduler-owned preview jumps"
+  );
+  assertEqual(
+    fullDayObservability.rows.behavior.coreDaySemantic.mealVariant,
+    "lunch",
+    "observability should preserve shared meal variant identity"
+  );
+  assertEqual(
+    fullDayObservability.rows.behavior.coreDaySemantic.heldCondition,
+    "routine_boundary",
+    "observability should preserve sustained Routine ownership"
+  );
+  assertEqual(
+    dressingObservability.rows.behavior.coreDaySemantic.clothingPixelsChanged,
+    false,
+    "behavior normalization should preserve unchanged clothing pixels"
+  );
+  assertEqual(
+    dressingObservability.rows.behavior.coreDaySemantic.persistence,
+    "none",
+    "behavior normalization should preserve zero wardrobe persistence"
+  );
+  assertEqual(
     healthy.rows.memory.lastOfflineRecall?.recallType,
     "identity_name",
     "memory row should include normalized last recall type"
@@ -306,6 +459,11 @@ function run() {
     subjectId: "behavior",
     settingsSourceMap: {},
   });
+  assertEqual(
+    behaviorDetail.subject.label,
+    "Developer details for Behavior",
+    "behavior diagnostics should use an unambiguous developer heading"
+  );
   assert(
     behaviorDetail.provenance.some(
       (entry) =>
@@ -340,6 +498,10 @@ function run() {
       (entry) => entry.label === "Window 0xABCD"
     ),
     "behavior detail should include window cooldown provenance"
+  );
+  assert(
+    !behaviorDetail.provenance.some((entry) => entry.label === "Core Day"),
+    "developer behavior detail should not duplicate the primary Core Day Now authority"
   );
 
   const personaSnapshotDegraded = buildObservabilitySnapshot({

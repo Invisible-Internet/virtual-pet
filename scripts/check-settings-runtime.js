@@ -557,6 +557,10 @@ function testTrackedDefaultsArePortableAndOffline() {
   assert(settings.paths?.localWorkspaceRoot === null, "tracked local workspace should require explicit authority");
   assert(settings.paths?.openClawWorkspaceRoot === null, "tracked OpenClaw root should be empty");
   assert(settings.paths?.obsidianVaultRoot === null, "tracked Obsidian root should be empty");
+  assert(
+    settings.dialog?.alwaysShowBubble === false,
+    "tracked speech bubble should default to auto-expiring rather than pinned"
+  );
   assert(!memorySource.includes("W:\\\\AI"), "memory runtime must not carry a machine-specific default");
   assert(!exampleSource.includes("W:\\\\AI"), "example settings must not carry a machine-specific default");
 }

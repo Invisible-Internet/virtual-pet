@@ -93,6 +93,15 @@ const {
 } = require("./memory-pipeline");
 const { DEFAULT_STATE_CATALOG_PATH, createStateRuntime } = require("./state-runtime");
 const {
+  CORE_DAY_MOVEMENT_MODES,
+  createCoreDayFullDaySkeletonPreview,
+  createCoreDayMorningDressPreview,
+  createCoreDayMorningBrushPreview,
+  createCoreDayWakePreview,
+  resolveCoreDayMovementMode,
+  resolveCoreDayPresentation,
+} = require("./core-day-runtime");
+const {
   DEFAULT_BEHAVIOR_BOREDOM_INTERVAL_MS,
   DEFAULT_CHARACTER_SCALE_PERCENT,
   DEFAULT_ROAMING_ZONE,
@@ -431,6 +440,7 @@ const REFLECTION_INTENT_SCHEMA = "vp-reflection-intent-v1";
 const OPENCLAW_PET_COMMAND_AUDIT_LIMIT = 50;
 const OPENCLAW_PLUGIN_SKILL_AUDIT_LIMIT = 50;
 const STATE_CATALOG_PATH = DEFAULT_STATE_CATALOG_PATH;
+const CORE_DAY_PREVIEW_TICK_MS = 100;
 const CAPABILITY_IDS = Object.freeze({
   renderer: "renderer",
   brain: "brain",
@@ -460,6 +470,10 @@ const SHELL_ACTIONS = Object.freeze({
   toggleHeadphones: "toggle-headphones",
   togglePoolRing: "toggle-pool-ring",
   toggleAlwaysShowBubble: "toggle-always-show-bubble",
+  coreDayWakePreview: "core-day-wake-preview",
+  coreDayMorningBrushPreview: "core-day-morning-brush-preview",
+  coreDayMorningDressPreview: "core-day-morning-dress-preview",
+  coreDayFullDaySkeletonPreview: "core-day-full-day-skeleton-preview",
 });
 const SHELL_ACCESSORY_IDS = Object.freeze({
   headphones: "headphones",
@@ -516,6 +530,11 @@ let latestReflectionRuntimeSnapshot = null;
 let latestIntegrationEvent = null;
 let stateRuntime = null;
 let latestStateSnapshot = null;
+let coreDayRuntime = null;
+let latestCoreDaySnapshot = null;
+let coreDayPreviewTimer = null;
+let coreDayAppliedRevision = 0;
+let coreDayMovementMode = CORE_DAY_MOVEMENT_MODES.ambient;
 let integrationProbeStates = {
   spotify: createInitialIntegrationProbeState(),
   freshRss: createInitialIntegrationProbeState(),
@@ -2935,7 +2954,7 @@ function buildRuntimeSettingsSummary() {
         : [],
     },
     dialog: {
-      alwaysShowBubble: dialog.alwaysShowBubble !== false,
+      alwaysShowBubble: dialog.alwaysShowBubble === true,
     },
     resolvedPaths,
   };
@@ -3058,7 +3077,7 @@ function buildShellStateSnapshot() {
       hasPoolRing: quickProps.includes(SHELL_QUICK_PROP_IDS.poolRing),
     },
     dialog: {
-      alwaysShowBubble: settings.dialog?.alwaysShowBubble !== false,
+      alwaysShowBubble: settings.dialog?.alwaysShowBubble === true,
       surfaceOpen: isDialogSurfaceOpen(),
       conversationHoldActive: isConversationHoldActive(),
       inputActive: isDialogInputActive(),
@@ -3088,6 +3107,7 @@ function buildShellStateSnapshot() {
       open: Boolean(inventoryWin && !inventoryWin.isDestroyed()),
       activeTab: normalizeShellWindowTab(inventoryWindowActiveTab, SHELL_WINDOW_TABS.inventory),
     },
+    coreDay: buildCurrentCoreDaySnapshot(),
     tray: {
       available: trayAvailable,
       supported: shellTraySupported,
@@ -3438,6 +3458,164 @@ function buildHumanizedAvoidedDisplays(entries = []) {
     .filter(Boolean);
 }
 
+function buildCurrentCoreDaySnapshot() {
+  return latestCoreDaySnapshot
+    ? { ...latestCoreDaySnapshot }
+    : {
+        status: "idle",
+        mode: null,
+        rate: 0,
+        simulatedTimeMs: 0,
+        currentRoutineId: null,
+        currentRoutineLabel: null,
+        nextRoutineId: null,
+        nextRoutineLabel: null,
+        revision: 0,
+        outcome: null,
+        clockPaused: false,
+        semantic: null,
+      };
+}
+
+function clearCoreDayPreviewTimer() {
+  if (coreDayPreviewTimer) {
+    clearInterval(coreDayPreviewTimer);
+    coreDayPreviewTimer = null;
+  }
+}
+
+function restoreAmbientStateAfterCoreDay(reason) {
+  if (!stateRuntime) return;
+  coreDayMovementMode = CORE_DAY_MOVEMENT_MODES.ambient;
+  stateRuntime.activateState("Idle", {
+    source: "core_day",
+    reason,
+    trigger: "core_day_preview",
+    replaceContext: true,
+    context: {},
+  });
+  scheduleInitialRoamDecision(reason, true);
+}
+
+function applyCoreDayRuntimeSnapshot(snapshot) {
+  if (!snapshot || typeof snapshot !== "object") return buildCurrentCoreDaySnapshot();
+  latestCoreDaySnapshot = snapshot;
+  coreDayMovementMode = resolveCoreDayMovementMode(snapshot);
+  if (snapshot.status === "running" && snapshot.revision !== coreDayAppliedRevision) {
+    const presentation = resolveCoreDayPresentation(snapshot);
+    if (presentation && stateRuntime) {
+      if (coreDayMovementMode === CORE_DAY_MOVEMENT_MODES.stationary) {
+        cancelRoamMotion();
+      }
+      stateRuntime.activateState(presentation.stateId, {
+        source: "core_day",
+        reason: "core_day_behavior_transition",
+        trigger: "core_day_preview",
+        holdUntilReactivated: presentation.holdUntilReactivated,
+        replaceContext: true,
+        context: presentation.context,
+        visualOverrides: presentation.visualOverrides,
+      });
+    }
+    coreDayAppliedRevision = snapshot.revision;
+  }
+  if (snapshot.status === "completed" || snapshot.status === "cancelled") {
+    clearCoreDayPreviewTimer();
+    coreDayRuntime = null;
+    restoreAmbientStateAfterCoreDay(
+      snapshot.status === "completed"
+        ? "core_day_preview_completed"
+        : "core_day_preview_cancelled"
+    );
+    if (shellTray) {
+      refreshShellTrayMenu();
+    }
+  }
+  emitShellState(buildShellStateSnapshot());
+  return buildCurrentCoreDaySnapshot();
+}
+
+function stepCoreDayWakePreview() {
+  if (!coreDayRuntime) return buildCurrentCoreDaySnapshot();
+  return applyCoreDayRuntimeSnapshot(coreDayRuntime.advance());
+}
+
+function startCoreDayPreview(createPreviewRuntime) {
+  if (!stateRuntime) {
+    throw new Error("state_runtime_unavailable");
+  }
+  if (typeof createPreviewRuntime !== "function") {
+    throw new Error("core_day_preview_factory_unavailable");
+  }
+  clearCoreDayPreviewTimer();
+  coreDayMovementMode = CORE_DAY_MOVEMENT_MODES.ambient;
+  cancelRoamMotion();
+  coreDayAppliedRevision = 0;
+  coreDayRuntime = createPreviewRuntime({ sourceNow: Date.now });
+  const snapshot = stepCoreDayWakePreview();
+  coreDayPreviewTimer = setInterval(() => {
+    try {
+      stepCoreDayWakePreview();
+    } catch (error) {
+      clearCoreDayPreviewTimer();
+      coreDayRuntime = null;
+      console.warn(`[core-day] preview failed: ${error?.message || String(error)}`);
+      restoreAmbientStateAfterCoreDay("core_day_preview_failed");
+      refreshShellTrayMenu();
+    }
+  }, CORE_DAY_PREVIEW_TICK_MS);
+  return snapshot;
+}
+
+function startCoreDayWakePreview() {
+  return startCoreDayPreview(createCoreDayWakePreview);
+}
+
+function startCoreDayMorningBrushPreview() {
+  return startCoreDayPreview(createCoreDayMorningBrushPreview);
+}
+
+function startCoreDayMorningDressPreview() {
+  return startCoreDayPreview(createCoreDayMorningDressPreview);
+}
+
+function startCoreDayFullDaySkeletonPreview() {
+  return startCoreDayPreview(createCoreDayFullDaySkeletonPreview);
+}
+
+function stopCoreDayWakePreview(reason = "manual_stop") {
+  if (!coreDayRuntime) return buildCurrentCoreDaySnapshot();
+  return applyCoreDayRuntimeSnapshot(coreDayRuntime.cancel(reason));
+}
+
+function toggleCoreDayWakePreview() {
+  if (coreDayRuntime && latestCoreDaySnapshot?.status === "running") {
+    return stopCoreDayWakePreview("manual_stop");
+  }
+  return startCoreDayWakePreview();
+}
+
+function toggleCoreDayMorningBrushPreview() {
+  if (coreDayRuntime && latestCoreDaySnapshot?.status === "running") {
+    return stopCoreDayWakePreview("manual_stop");
+  }
+  return startCoreDayMorningBrushPreview();
+}
+
+function toggleCoreDayMorningDressPreview() {
+  if (coreDayRuntime && latestCoreDaySnapshot?.status === "running") {
+    return stopCoreDayWakePreview("manual_stop");
+  }
+  return startCoreDayMorningDressPreview();
+}
+
+function toggleCoreDayFullDaySkeletonPreview() {
+  if (coreDayRuntime && latestCoreDaySnapshot?.status === "running") {
+    return stopCoreDayWakePreview("manual_stop");
+  }
+  return startCoreDayFullDaySkeletonPreview();
+}
+
 function buildCurrentBehaviorRuntimeSnapshot(nowMs = Date.now()) {
   const safeNow = Math.max(0, Math.round(Number(nowMs) || 0));
   const roamMode = latestShellState?.roaming?.mode || ROAMING_MODES.desktop;
@@ -3497,6 +3675,7 @@ function buildCurrentBehaviorRuntimeSnapshot(nowMs = Date.now()) {
     windowAvoidFallback: foregroundWindowRuntime.fallbackReason || "none",
     windowAvoidCooldownEntries: activeAvoidedWindows,
     windowAvoidCooldownCount: activeAvoidedWindows.length,
+    coreDay: buildCurrentCoreDaySnapshot(),
     ...buildWatchBehaviorObservability(safeNow || Date.now()),
   };
 }
@@ -6385,6 +6564,7 @@ function shouldRoamAutonomously() {
   if (!win || win.isDestroyed()) return false;
   if (dragging || flingState.active) return false;
   if (isConversationHoldActive()) return false;
+  if (coreDayMovementMode === CORE_DAY_MOVEMENT_MODES.stationary) return false;
   if (
     roamState.phase !== "inspect_dwell" &&
     latestStateSnapshot?.currentState === "WatchMode" &&
@@ -7381,6 +7561,58 @@ function refreshShellTrayMenu() {
         void runShellAction(SHELL_ACTIONS.openChat);
       },
     },
+    {
+      label:
+        latestCoreDaySnapshot?.status === "running" &&
+        latestCoreDaySnapshot?.mode === "wake_preview"
+          ? "Stop Core Day: Wake Preview"
+          : "Core Day: Wake Preview (~11s)",
+      enabled:
+        latestCoreDaySnapshot?.status !== "running" ||
+        latestCoreDaySnapshot?.mode === "wake_preview",
+      click: () => {
+        void runShellAction(SHELL_ACTIONS.coreDayWakePreview);
+      },
+    },
+    {
+      label:
+        latestCoreDaySnapshot?.status === "running" &&
+        latestCoreDaySnapshot?.mode === "morning_brush_preview"
+          ? "Stop Core Day: Morning Brush Preview"
+          : "Core Day: Morning Brush Preview (~40s)",
+      enabled:
+        latestCoreDaySnapshot?.status !== "running" ||
+        latestCoreDaySnapshot?.mode === "morning_brush_preview",
+      click: () => {
+        void runShellAction(SHELL_ACTIONS.coreDayMorningBrushPreview);
+      },
+    },
+    {
+      label:
+        latestCoreDaySnapshot?.status === "running" &&
+        latestCoreDaySnapshot?.mode === "morning_dress_preview"
+          ? "Stop Core Day: Morning Dress Preview"
+          : "Core Day: Morning Dress Preview (~69s)",
+      enabled:
+        latestCoreDaySnapshot?.status !== "running" ||
+        latestCoreDaySnapshot?.mode === "morning_dress_preview",
+      click: () => {
+        void runShellAction(SHELL_ACTIONS.coreDayMorningDressPreview);
+      },
+    },
+    {
+      label:
+        latestCoreDaySnapshot?.status === "running" &&
+        latestCoreDaySnapshot?.mode === "full_day_skeleton_preview"
+          ? "Stop Core Day: Full-Day Skeleton Preview"
+          : "Core Day: Full-Day Skeleton Preview (~2m23s)",
+      enabled:
+        latestCoreDaySnapshot?.status !== "running" ||
+        latestCoreDaySnapshot?.mode === "full_day_skeleton_preview",
+      click: () => {
+        void runShellAction(SHELL_ACTIONS.coreDayFullDaySkeletonPreview);
+      },
+    },
     { type: "separator" },
     {
       label: "Roam",
@@ -7573,6 +7805,18 @@ async function runShellAction(actionId) {
         ts: Date.now(),
       });
       snapshot = emitShellState(buildShellStateSnapshot());
+    } else if (actionId === SHELL_ACTIONS.coreDayWakePreview) {
+      toggleCoreDayWakePreview();
+      snapshot = refreshShellTrayMenu();
+    } else if (actionId === SHELL_ACTIONS.coreDayMorningBrushPreview) {
+      toggleCoreDayMorningBrushPreview();
+      snapshot = refreshShellTrayMenu();
+    } else if (actionId === SHELL_ACTIONS.coreDayMorningDressPreview) {
+      toggleCoreDayMorningDressPreview();
+      snapshot = refreshShellTrayMenu();
+    } else if (actionId === SHELL_ACTIONS.coreDayFullDaySkeletonPreview) {
+      toggleCoreDayFullDaySkeletonPreview();
+      snapshot = refreshShellTrayMenu();
     } else if (actionId === SHELL_ACTIONS.roamDesktop) {
       snapshot = applyRuntimeSettingsPatch(
         {
@@ -11996,6 +12240,8 @@ if (runtimeReadyPromise) {
 
 app.on("before-quit", () => {
   appIsQuitting = true;
+  clearCoreDayPreviewTimer();
+  coreDayRuntime = null;
   if (stateRuntime) {
     stateRuntime.stop();
   }
