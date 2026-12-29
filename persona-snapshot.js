@@ -3,7 +3,7 @@
 const fs = require("fs");
 const path = require("path");
 const { buildRecentHighlights } = require("./offline-recall");
-const { MANAGED_BLOCK_START, MANAGED_BLOCK_END, readProfileText } = require("./setup-bootstrap");
+const { MANAGED_BLOCK_START, MANAGED_BLOCK_END, readProfileText, readPersonality } = require("./setup-bootstrap");
 
 const PERSONA_SNAPSHOT_SCHEMA_VERSION = "vp-persona-snapshot-v1";
 const PERSONA_EXPORT_SCHEMA_VERSION = "vp-persona-export-v1";
@@ -442,6 +442,8 @@ function buildPersonaSnapshot({
     userText: statusByFile["USER.md"]?.text || "",
     styleText: statusByFile["STYLE.md"]?.text || "",
   });
+  const personality = readPersonality(statusByFile["IDENTITY.md"].text,
+    statusByFile["SOUL.md"].text, statusByFile["STYLE.md"].text);
   const fieldCount = Object.keys(fields).length;
   const snapshotState = deriveSnapshotState({
     root: normalizedRoot,
@@ -467,6 +469,9 @@ function buildPersonaSnapshot({
     builtAt: normalizeTimestamp(ts),
     state: snapshotState.state,
     degradedReason: snapshotState.degradedReason,
+    // Offline speech stays out of the generic exportable fact list.
+    ...(personality.authored && snapshotState.state === PERSONA_SNAPSHOT_STATES.ready
+      ? { personality } : {}),
     derivedFrom,
     fields,
     recentHighlights,

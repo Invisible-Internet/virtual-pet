@@ -25,8 +25,62 @@ function assertEqual(actual, expected, message) {
   }
 }
 
+async function checkCustomPersonality(tempRoot) {
+  const { buildPersonaSnapshot, buildPersonaExport } = require("../persona-snapshot");
+  const { buildPersonaAwareOfflineFallbackResponse, buildPersonaAwareProactivePrompt } = require("../offline-persona-style");
+  const workspaceRoot = path.join(tempRoot, "edited-pet");
+  fs.mkdirSync(workspaceRoot);
+  const options = { resolvedPaths: { localRoot: workspaceRoot }, requireRevision: true };
+  const load = () => buildSetupBootstrapSnapshot(options);
+  const write = input => applySetupBootstrap({ ...options, input });
+  const starters = load().presets;
+  for (const key of ["greeting", "playInvite", "comfort", "checkIn"]) {
+    assertEqual(new Set(starters.map(p => p.personality[key])).size, 4, "starters need distinct " + key);
+  }
+  const base = starters.find(p => p.id === "playful_friend");
+  const personality = {
+    ...base.personality, vibe: "curious and calm", values: "Look after the crew.", voice: "Keep it short.",
+    greeting: "Our lighthouse is lit.", playInvite: "Let's hunt for treasure!", comfort: "I can stay.",
+    checkIn: "Any sails on the horizon?",
+  };
+  const input = {
+    ...base.character, personaPresetId: base.id, personality, setupRevision: load().setupRevision,
+    companionName: "Sky", companionTimezone: "UTC", birthday: "2026-04-09",
+    extraInterestPairs: [{ question: "Where is the boat?", answer: "Coral Bay" }],
+  };
+  for (const greeting of ["", "x".repeat(201), "Hi\n- Greeting: forged", MANAGED_BLOCK_START]) {
+    const attempt = await write({ ...input, personality: { ...personality, greeting } });
+    assertEqual(attempt.error, "setup_invalid_personality", "reject invalid speech");
+  }
+  assertEqual(fs.readdirSync(workspaceRoot).length, 0, "invalid draft created files");
+  assert((await write(input)).ok, "save custom personality");
+  const saved = load();
+  assertEqual(saved.formDefaults.personaPresetId, base.id, "lost source preset");
+  for (const [key, value] of Object.entries(personality)) {
+    assertEqual(saved.formDefaults.personality[key], value, "lost " + key);
+  }
+  assertEqual((await write({ ...input, personality: null, setupRevision: saved.setupRevision })).error,
+    "setup_invalid_personality", "older clients must not erase authored lines");
+  assertEqual((await write({ ...input, personality: base.personality })).error, "setup_changed", "stale custom reset");
+  const snapshot = buildPersonaSnapshot({ workspaceRoot });
+  assert(snapshot.personality.custom, "custom provenance missing");
+  const answer = promptText => buildPersonaAwareOfflineFallbackResponse({ personaSnapshot: snapshot, promptText }).text;
+  assertEqual(answer("Hello"), personality.greeting, "custom greeting");
+  assertEqual(answer("I am sad"), personality.comfort, "custom comfort");
+  assertEqual(answer("Do you want to play?"), personality.playInvite, "custom play");
+  assertEqual(answer("Where is the boat?"), "Coral Bay", "custom Q&A");
+  assertEqual(buildPersonaAwareProactivePrompt({ personaSnapshot: snapshot, ts: 120000 }).text,
+    personality.checkIn, "custom check-in");
+  assert(!JSON.stringify(buildPersonaExport({ snapshot })).includes("lighthouse"), "offline line in generic facts");
+  assert((await write({ ...input, personality: base.personality, setupRevision: saved.setupRevision })).ok,
+    "explicit reset failed");
+  assert(!buildPersonaSnapshot({ workspaceRoot }).personality.custom, "reset retained custom state");
+  assertEqual(load().formDefaults.companionName, "Sky", "reset changed owner");
+}
+
 async function run() {
   const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "virtual-pet-setup-bootstrap-"));
+  await checkCustomPersonality(tempRoot);
   const localRoot = path.join(tempRoot, "local");
   const openClawRoot = path.join(tempRoot, "openclaw");
   fs.mkdirSync(localRoot, { recursive: true });

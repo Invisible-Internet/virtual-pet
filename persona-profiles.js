@@ -356,6 +356,15 @@ function normalizeProfile(rawProfile, fallbackProfile = SAFE_FALLBACK_PROFILE) {
     creatureLabel: sanitizeTemplateText(raw.creatureLabel, fallback.creatureLabel || "Desk familiar"),
     signatureEmoji: sanitizeTemplateText(raw.signatureEmoji, fallback.signatureEmoji || "seedling"),
     vibe: sanitizeTemplateText(raw.vibe, fallback.vibe || "steady"),
+    starter: Object.freeze({
+      petName: sanitizeTemplateText(raw.starter?.petName, "Fern"),
+      petFavoriteColor: sanitizeTemplateText(raw.starter?.petFavoriteColor),
+      petHobby: sanitizeTemplateText(raw.starter?.petHobby),
+      greeting: sanitizeTemplateText(raw.starter?.greeting, "Hello, it's good to see you."),
+      comfort: sanitizeTemplateText(raw.starter?.comfort, "I'm here with you."),
+      playInvite: sanitizeTemplateText(raw.starter?.playInvite, "I'd love to play."),
+      checkIn: sanitizeTemplateText(raw.starter?.checkIn, "How's your day going?"),
+    }),
     soul: {
       coreTruths: sanitizeTemplateText(raw.soul?.coreTruths, fallback.soul?.coreTruths || ""),
       boundaries: normalizeStringList(raw.soul?.boundaries, fallback.soul?.boundaries || [], 8),

@@ -454,7 +454,7 @@ function extractExtraOfflineFacts(identityBody) {
 
 function inferPresetIdFromRecoveredDefaults(defaults) {
   const explicitProfileId = toOptionalString(defaults?.personaPresetId, "");
-  if (explicitProfileId && ACTIVE_PRESETS[explicitProfileId]) {
+  if (explicitProfileId && Object.hasOwn(ACTIVE_PRESETS, explicitProfileId)) {
     return explicitProfileId;
   }
   const signatureEmoji = toOptionalString(defaults?.signatureEmoji, "");
@@ -474,6 +474,48 @@ function inferPresetIdFromRecoveredDefaults(defaults) {
   return DEFAULT_PRESET_ID;
 }
 
+const REPLY_LABELS = Object.freeze({
+  greeting: "Greeting", comfort: "Comfort", playInvite: "Play invitation", checkIn: "Check-in",
+});
+
+function presetPersonality(preset) {
+  const { greeting, comfort, playInvite, checkIn } = preset.starter;
+  return {
+    vibe: preset.vibe, values: preset.soul.coreTruths, voice: preset.style.voicePrinciples,
+    greeting, comfort, playInvite, checkIn,
+  };
+}
+
+function validPersonality(values) {
+  return Object.entries(values).every(([key, value]) => value && value.length <= (key === "vibe" ? 110 : 200) &&
+    !/[\u0000-\u001f<>]|\{\{|\}\}|^(analysis|reasoning|commentary|progress|assistant|tool)\s*:/i.test(value));
+}
+
+// Keep the original preset ID as provenance. The editable values live only
+// in the existing managed files, never in a second profile or player record.
+function readPersonality(identityText, soulText, styleText) {
+  const identity = parseMarkdownKeyValueLines(extractManagedBlock(identityText));
+  const preset = getPreset(identity.get("persona profile"));
+  const base = presetPersonality(preset);
+  const style = extractManagedBlock(styleText);
+  const soul = extractManagedBlock(soulText);
+  const replies = style.match(/^## Offline Replies\r?\n([\s\S]*)/m);
+  const replyMap = parseMarkdownKeyValueLines(replies?.[1] || "");
+  const values = {
+    vibe: identity.get("vibe") || base.vibe,
+    values: soul.match(/^## Core Truths\r?\n([^\r\n]+)/m)?.[1] || base.values,
+    voice: style.match(/^## Voice Principles\r?\n([^\r\n]+)/m)?.[1] || base.voice,
+  };
+  for (const [key, label] of Object.entries(REPLY_LABELS)) {
+    values[key] = replyMap.get(label.toLowerCase()) || base[key];
+  }
+  const custom = Object.keys(base).some(key => values[key] !== base[key]);
+  const authored = Boolean(replies && styleText.includes(MANAGED_BLOCK_START) &&
+    styleText.includes(MANAGED_BLOCK_END) && validPersonality(values) &&
+    Object.values(REPLY_LABELS).every(label => replyMap.get(label.toLowerCase())));
+  return { values, custom, authored };
+}
+
 function readSetupDefaultsFromWorkspace(localRoot) {
   const root = toOptionalString(localRoot, null);
   if (!root) return {};
@@ -482,6 +524,10 @@ function readSetupDefaultsFromWorkspace(localRoot) {
   const identityBody = extractManagedBlock(readFileIfReadable(path.join(root, "IDENTITY.md")));
   if (identityBody) {
     const identityMap = parseMarkdownKeyValueLines(identityBody);
+    const personality = readPersonality(identityBody,
+      readFileIfReadable(path.join(root, "SOUL.md")), readFileIfReadable(path.join(root, "STYLE.md")));
+    defaults.personality = personality.values;
+    defaults.hasAuthoredReplies = personality.authored;
     defaults.petNickname = sanitizeRecoveredValue(identityMap.get("nickname"));
     defaults.petName = sanitizeRecoveredValue(identityMap.get("name"));
     defaults.personaPresetId = sanitizeRecoveredValue(identityMap.get("persona profile"));
@@ -522,7 +568,7 @@ function readSetupDefaultsFromWorkspace(localRoot) {
 }
 
 function getPreset(presetId) {
-  return ACTIVE_PRESETS[presetId] || ACTIVE_PRESETS[DEFAULT_PRESET_ID] || PRESETS[DEFAULT_PRESET_ID];
+  return Object.hasOwn(ACTIVE_PRESETS, presetId) ? ACTIVE_PRESETS[presetId] : ACTIVE_PRESETS[DEFAULT_PRESET_ID];
 }
 
 function buildPresetList() {
@@ -531,6 +577,11 @@ function buildPresetList() {
     label: preset.label,
     summary: preset.summary,
     quickPicker: preset.quickPicker,
+    personality: presetPersonality(preset),
+    character: {
+      petName: preset.starter.petName, petFavoriteColor: preset.starter.petFavoriteColor,
+      petHobby: preset.starter.petHobby, creatureLabel: preset.creatureLabel, signatureEmoji: preset.signatureEmoji,
+    },
   }));
 }
 
@@ -551,6 +602,9 @@ function normalizeInput(rawInput = {}) {
     : rawPetPronouns;
   const extraInterestPairs = normalizeExtraInterestPairs(rawInput.extraInterestPairs);
   return {
+    personality: rawInput.personality == null ? null : Object.fromEntries(
+      Object.keys(presetPersonality(preset)).map(key => [key, toOptionalString(rawInput.personality[key])])
+    ),
     petNickname: toOptionalString(rawInput.petNickname, ""),
     petName: toOptionalString(rawInput.petName, ""),
     birthday: toOptionalString(rawInput.birthday, ""),
@@ -676,7 +730,11 @@ function buildSetupBootstrapSnapshot({ settingsSummary = {}, resolvedPaths = {},
     ts,
     targets: { local, openClaw },
     applyMode,
-    formDefaults: { ...DEFAULT_FORM_VALUES, ...recoveredDefaults },
+    formDefaults: {
+      ...DEFAULT_FORM_VALUES,
+      personality: presetPersonality(getPreset(recoveredDefaults.personaPresetId)),
+      ...recoveredDefaults,
+    },
     presets: buildPresetList(),
   };
 }
@@ -707,13 +765,14 @@ function renderQuickReactions(reactions) {
 function renderFiles(input) {
   const normalized = normalizeInput(input);
   const preset = getPreset(normalized.personaPresetId);
+  const personality = normalized.personality || presetPersonality(preset);
   const starterNote = normalized.starterNote || "none yet.";
   const files = [
     {
       fileId: "SOUL.md",
       body: [
         "## Core Truths",
-        preset.soul.coreTruths,
+        personality.values,
         "",
         renderListSection("Boundaries", preset.soul.boundaries),
         "",
@@ -728,7 +787,7 @@ function renderFiles(input) {
       fileId: "STYLE.md",
       body: [
         "## Voice Principles",
-        preset.style.voicePrinciples,
+        personality.voice,
         "",
         "**Sentence structure:**",
         ...preset.style.sentenceStructure.map((entry) => `- ${entry}`),
@@ -773,6 +832,9 @@ function renderFiles(input) {
         "## Examples of Right Voice",
         "",
         ...preset.style.examples.map((entry) => `**Good:** ${entry}`),
+        ...(normalized.personality ? ["", "## Offline Replies",
+          ...Object.entries(REPLY_LABELS).map(([key, label]) => `- ${label}: ${personality[key]}`)
+        ] : []),
       ].join("\n"),
     },
     {
@@ -783,7 +845,7 @@ function renderFiles(input) {
         `- Persona Profile: ${normalized.personaPresetId}`,
         `- Creature: ${normalized.creatureLabel}`,
         `- Pronouns: ${normalized.petPronouns || "{{pet_pronouns}}"}`,
-        `- Vibe: ${preset.vibe}`,
+        `- Vibe: ${personality.vibe}`,
         `- Emoji: ${normalized.signatureEmoji}`,
         `- Avatar: ${normalized.avatarPath || "none"}`,
         "",
@@ -869,6 +931,12 @@ function previewSetupBootstrap({ input = {}, settingsSummary = {}, resolvedPaths
   const snapshot = buildSetupBootstrapSnapshot({ settingsSummary, resolvedPaths, ts });
   const normalizedInput = normalizeInput(input);
   const errors = validateInput(normalizedInput);
+  if (normalizedInput.personality) {
+    if (!Object.hasOwn(ACTIVE_PRESETS, input.personaPresetId)) errors.push("setup_unknown_preset");
+    if (!validPersonality(normalizedInput.personality)) errors.push("setup_invalid_personality");
+  } else if (snapshot.formDefaults.hasAuthoredReplies) {
+    errors.push("setup_invalid_personality");
+  }
   const questions = new Set();
   if (normalizedInput.extraInterestPairs.length > MAX_EXTRA_OFFLINE_FACTS_FOR_RUNTIME) errors.push("setup_fact_limit");
   if (Object.entries(normalizedInput).some(([key, value]) => typeof value === "string" &&
@@ -1053,6 +1121,7 @@ module.exports = {
   MAX_EXTRA_OFFLINE_FACTS_FOR_RUNTIME,
   readSetupRevision,
   readProfileText,
+  readPersonality,
   buildSetupBootstrapSnapshot,
   previewSetupBootstrap,
   applySetupBootstrap,

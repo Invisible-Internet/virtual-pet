@@ -665,6 +665,11 @@
         resize: vertical;
       }
 
+      #setup-personality .setup-textarea { min-height: 76px; }
+      #setup-personality .setup-inline { justify-content: space-between; flex-wrap: wrap; }
+      #setup-personality summary { cursor: pointer; margin-bottom: 8px; }
+      #setup-personality [data-edited="true"] { border-color: var(--accent); }
+
       .setup-inline {
         display: flex;
         align-items: center;
@@ -1091,7 +1096,10 @@
                   </label>
                   <label class="setup-field">
                     <span class="setup-label">Your Timezone</span>
-                    <input id="setup-companion-timezone" class="setup-input" type="text" autocomplete="off" />
+                    <div class="setup-inline">
+                      <input id="setup-companion-timezone" class="setup-input" type="text" autocomplete="off" />
+                      <button id="setup-device-timezone" type="button" class="setup-action-button">Use device</button>
+                    </div>
                   </label>
                 </div>
                 <label class="setup-field">
@@ -1104,9 +1112,52 @@
             <section class="section">
               <div class="section-header">
                 <h2>Pet Personality</h2>
-                <p>Pick one starter style for how your pet talks.</p>
+                <p>Choose a starting point. A new pet gets a suggested name, today's birthday, a color and a hobby. Your personal details stay separate.</p>
               </div>
               <div id="setup-presets" class="setup-preset-grid"></div>
+              <div class="setup-card" id="setup-personality">
+                <div class="setup-inline">
+                  <strong id="setup-personality-mode" aria-live="polite"></strong>
+                  <button id="setup-personality-reset" type="button" class="setup-action-button">Reset personality</button>
+                </div>
+                <span class="setup-card-copy">Edit a line to make it your own. Changing starters keeps your edited lines. Save Setup to use them in chat.</span>
+                <label class="setup-field">
+                  <span class="setup-label">Personality traits</span>
+                  <input class="setup-input" data-personality="vibe" maxlength="110" autocomplete="off" />
+                </label>
+                <div class="setup-form-grid">
+                  <label class="setup-field">
+                    <span class="setup-label">When you say hello</span>
+                    <textarea class="setup-textarea" data-personality="greeting" maxlength="200"></textarea>
+                  </label>
+                  <label class="setup-field">
+                    <span class="setup-label">When you feel sad</span>
+                    <textarea class="setup-textarea" data-personality="comfort" maxlength="200"></textarea>
+                  </label>
+                  <label class="setup-field">
+                    <span class="setup-label">When you invite a game</span>
+                    <textarea class="setup-textarea" data-personality="playInvite" maxlength="200"></textarea>
+                  </label>
+                  <label class="setup-field">
+                    <span class="setup-label">When your pet checks in</span>
+                    <textarea class="setup-textarea" data-personality="checkIn" maxlength="200"></textarea>
+                  </label>
+                </div>
+                <details>
+                  <summary>Character and voice notes</summary>
+                  <p class="setup-card-copy">These notes go in SOUL.md and STYLE.md. Edit the lines above to change what your pet says offline.</p>
+                  <div class="setup-form-grid">
+                    <label class="setup-field">
+                      <span class="setup-label">What matters to your pet</span>
+                      <textarea class="setup-textarea" data-personality="values" maxlength="200"></textarea>
+                    </label>
+                    <label class="setup-field">
+                      <span class="setup-label">How your pet speaks</span>
+                      <textarea class="setup-textarea" data-personality="voice" maxlength="200"></textarea>
+                    </label>
+                  </div>
+                </details>
+              </div>
             </section>
 
             <section class="section">

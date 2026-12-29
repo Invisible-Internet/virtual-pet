@@ -676,6 +676,25 @@ function resolveProactiveTemplates(flavor, personaMode) {
   return DEFAULT_PROACTIVE_TEMPLATES[flavor] || DEFAULT_PROACTIVE_TEMPLATES.checkin;
 }
 
+// Literal player-authored lines are never run through template interpolation.
+function resolveAuthoredReply(snapshot, promptText) {
+  const personality = snapshot?.personality;
+  if (!personality || snapshot.state !== PERSONA_STATES.ready) return "";
+  const prompt = normalizeMatchingText(promptText);
+  const { values, custom } = personality;
+  if (/\b(your personality|your profile|what are you like|tell me about yourself)\b/.test(prompt)) {
+    const label = PERSONA_PROFILES[readSnapshotField(snapshot, "persona_profile_id")]?.label;
+    return (custom ? "Custom based on " : "") + label + ". I'm " + values.vibe.replace(/[.!?]+$/, "") + ".";
+  }
+  if (/^(?:good morning|good evening)$/.test(prompt)) return values.greeting;
+  switch (classifyOfflinePersonaIntent(promptText)) {
+    case PERSONA_INTENTS.greeting: return values.greeting;
+    case PERSONA_INTENTS.comfort: return values.comfort;
+    case PERSONA_INTENTS.playInvite: return values.playInvite;
+    default: return "";
+  }
+}
+
 function buildPersonaAwareOfflineFallbackResponse(options = {}) {
   const normalizedPrompt = normalizePrompt(options.promptText);
   const snapshot = options.personaSnapshot && typeof options.personaSnapshot === "object" ? options.personaSnapshot : null;
@@ -745,8 +764,10 @@ function buildPersonaAwareOfflineFallbackResponse(options = {}) {
 
   // An authored question may end in '?'. Counting that question as a
   // sentence in a template could truncate the actual answer.
-  const bounded = personaFact?.fieldKey === "extra_offline_facts"
-    ? { text: personaFact.factValue, openerToken: "", optionalFollowUp: "", closerToken: "" }
+  const literal = personaFact?.fieldKey === "extra_offline_facts" ? personaFact.factValue :
+    resolveAuthoredReply(snapshot, normalizedPrompt);
+  const bounded = literal
+    ? { text: literal, openerToken: "", optionalFollowUp: "", closerToken: "" }
     : enforceReplyBounds({ openerToken, coreText, optionalFollowUp, closerToken });
   const evidenceTags = ["persona.tone", "offline.reply", `persona.intent.${intent}`];
   if (intent === PERSONA_INTENTS.personaFact && personaFact?.fieldKey) {
@@ -820,6 +841,9 @@ function buildPersonaAwareProactivePrompt(options = {}) {
     optionalFollowUp: "",
     closerToken: styleProfile.emojiPolicy === "light" ? `${closerToken}${closerToken ? " " : ""}:)` : closerToken,
   });
+  if (promptFlavor === "checkin" && snapshot?.state === PERSONA_STATES.ready && snapshot.personality) {
+    bounded.text = snapshot.personality.values.checkIn;
+  }
   const openerHash = hashHex(`${reason}|${bounded.text.toLowerCase()}`);
 
   return {
@@ -857,6 +881,7 @@ module.exports = {
   buildStyleProfileFromPersonaSnapshot,
   classifyOfflinePersonaIntent,
   resolvePersonaFactLookup,
+  resolveAuthoredReply,
   fnv1a32,
   hashHex,
 };

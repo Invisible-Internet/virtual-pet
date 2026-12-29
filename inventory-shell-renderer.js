@@ -97,6 +97,18 @@ const setupPetFavoriteBook = document.getElementById("setup-pet-favorite-book");
 const setupPetHobby = document.getElementById("setup-pet-hobby");
 const setupPetGender = document.getElementById("setup-pet-gender");
 const setupSignatureEmoji = document.getElementById("setup-signature-emoji");
+const personalityFields = Object.fromEntries(Array.from(
+  document.querySelectorAll("#setup-personality [data-personality]"), field => [field.dataset.personality, field]
+));
+const personalityMode = document.getElementById("setup-personality-mode");
+const personalityReset = document.getElementById("setup-personality-reset");
+const characterFields = {
+  petName: setupPetName, petFavoriteColor: setupPetFavoriteColor, petHobby: setupPetHobby,
+  creatureLabel: setupCreatureLabel, signatureEmoji: setupSignatureEmoji,
+};
+const suggestedFields = new Set();
+const editedPersonalityFields = new Set();
+let selectedStarterId = "";
 const setupAvatarPath = document.getElementById("setup-avatar-path");
 const setupAvatarBrowseButton = document.getElementById("setup-avatar-browse");
 const setupAvatarFileInput = document.getElementById("setup-avatar-file");
@@ -113,6 +125,8 @@ const shellSettingsEditor = document.getElementById("shell-settings-editor");
 const hoverHintText = document.getElementById("hover-hint-text");
 
 const SETUP_ERROR_MESSAGES = Object.freeze({
+  setup_invalid_personality: "Complete each personality line. Use a single line of plain text without tags.",
+  setup_unknown_preset: "Choose a starting personality first.",
   setup_changed: "Another window changed this pet. Copy edits you want to keep, then choose Reload Saved Setup.",
   setup_busy: "This pet is saving a change. Try Save Setup again in a moment.",
   setup_unsafe: "Check the local Setup files before saving.",
@@ -1185,10 +1199,8 @@ function getSetupFormInput() {
     signatureEmoji: setupSignatureEmoji?.value || "",
     avatarPath: setupAvatarPath?.value || "",
     seedHeartbeatFile: Boolean(setupSeedHeartbeat?.checked),
-    personaPresetId:
-      setupPresets?.querySelector(".setup-card-button.is-active")?.dataset.presetId ||
-      latestSetupSnapshot?.formDefaults?.personaPresetId ||
-      "gentle_companion",
+    personaPresetId: selectedStarterId || latestSetupSnapshot?.formDefaults?.personaPresetId || "gentle_companion",
+    personality: readPersonalityForm(),
   };
 }
 
@@ -1765,26 +1777,117 @@ function applySetupDefaultsIfEmpty() {
   renderSetupExtraFacts();
 }
 
+function readPersonalityForm() {
+  return Object.fromEntries(Object.entries(personalityFields).map(([key, field]) => [key, field.value.trim()]));
+}
+
+function currentStarter() {
+  return latestSetupSnapshot?.presets.find(preset => preset.id === selectedStarterId);
+}
+
+function showPersonalityMode() {
+  const starter = currentStarter();
+  if (!starter) return;
+  const values = readPersonalityForm();
+  let custom = false;
+  for (const [key, field] of Object.entries(personalityFields)) {
+    const changed = values[key] !== starter.personality[key];
+    field.dataset.edited = String(changed);
+    if (changed) custom = true;
+  }
+  personalityMode.textContent = custom ? "Custom based on " + starter.label : starter.label;
+  personalityReset.disabled = !custom;
+}
+
+function loadPersonalityForm(defaults) {
+  selectedStarterId = defaults.personaPresetId;
+  const starter = currentStarter();
+  if (!starter) return;
+  editedPersonalityFields.clear();
+  for (const [key, field] of Object.entries(personalityFields)) {
+    field.value = defaults.personality?.[key] ?? starter.personality[key];
+    if (field.value !== starter.personality[key]) editedPersonalityFields.add(field);
+  }
+  // Only new, unsaved suggestions follow a change of starter. Saved facts
+  // belong to this pet even if they happen to match an old suggestion.
+  suggestedFields.clear();
+  for (const key of ["creatureLabel", "signatureEmoji"]) {
+    const field = characterFields[key];
+    if (field.value === starter.character[key]) suggestedFields.add(field);
+  }
+  if (!defaults.petName) {
+    for (const field of Object.values(characterFields)) if (!field.value) suggestedFields.add(field);
+    if (!setupBirthday.value) suggestedFields.add(setupBirthday);
+    chooseStarter(starter);
+    return;
+  }
+  showPersonalityMode();
+}
+
+function chooseStarter(next) {
+  if (!currentStarter()) return;
+  for (const [key, field] of Object.entries(personalityFields)) {
+    if (!editedPersonalityFields.has(field)) field.value = next.personality[key];
+  }
+  for (const [key, field] of Object.entries(characterFields)) {
+    if (suggestedFields.has(field)) field.value = next.character[key];
+  }
+  if (suggestedFields.has(setupBirthday)) {
+    const today = new Date();
+    setupBirthday.value = [today.getFullYear(), today.getMonth() + 1, today.getDate()]
+      .map(value => String(value).padStart(2, "0")).join("-");
+  }
+  selectedStarterId = next.id;
+  showPersonalityMode();
+  markSetupDirty();
+  renderSetupPresets();
+  renderSetupPreview();
+}
+
+for (const field of Object.values(personalityFields)) {
+  field.addEventListener("input", () => {
+    if (field.value.trim() === currentStarter()?.personality[field.dataset.personality]) editedPersonalityFields.delete(field);
+    else editedPersonalityFields.add(field);
+    showPersonalityMode();
+    markSetupDirty();
+  });
+}
+
+personalityReset.addEventListener("click", () => {
+  const starter = currentStarter();
+  if (!starter || !window.confirm("Replace the personality lines and voice notes with " + starter.label +
+      "? Your pet's profile and extra facts will stay the same.")) return;
+  editedPersonalityFields.clear();
+  for (const [key, field] of Object.entries(personalityFields)) field.value = starter.personality[key];
+  showPersonalityMode();
+  markSetupDirty();
+});
+
+document.getElementById("setup-device-timezone").addEventListener("click", () => {
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  if (zone && (!setupCompanionTimezone.value || window.confirm("Use the device time zone " + zone + "?"))) {
+    setupCompanionTimezone.value = zone;
+    markSetupDirty();
+  }
+});
+
 function renderSetupPresets() {
   if (!setupPresets) return;
   if (!latestSetupSnapshot?.presets?.length) {
     setupPresets.innerHTML = "";
     return;
   }
-  const selectedPresetId = getSetupFormInput().personaPresetId;
+  const selectedPresetId = selectedStarterId;
   setupPresets.innerHTML = latestSetupSnapshot.presets
     .map(
       (preset) =>
-        `<button class="setup-card-button ${selectedPresetId === preset.id ? "is-active" : ""}" type="button" data-preset-id="${escapeHtml(preset.id)}" data-hint="${escapeHtml(`Choose ${preset.label}. ${preset.quickPicker || preset.summary}`)}"><strong>${escapeHtml(preset.label)}</strong><span class="setup-card-button-copy">${escapeHtml(preset.summary)}</span><span class="setup-card-button-copy">${escapeHtml(preset.quickPicker || "")}</span></button>`
+        `<button class="setup-card-button ${selectedPresetId === preset.id ? "is-active" : ""}" type="button" aria-pressed="${selectedPresetId === preset.id}" data-preset-id="${escapeHtml(preset.id)}" data-hint="${escapeHtml(`Choose ${preset.label}. ${preset.quickPicker || preset.summary}`)}"><strong>${escapeHtml(preset.label)}</strong><span class="setup-card-button-copy">${escapeHtml(preset.summary)}</span><span class="setup-card-button-copy">${escapeHtml(preset.quickPicker || "")}</span></button>`
     )
     .join("");
   for (const button of setupPresets.querySelectorAll("[data-preset-id]")) {
     button.addEventListener("click", () => {
-      for (const other of setupPresets.querySelectorAll("[data-preset-id]")) {
-        other.classList.toggle("is-active", other === button);
-      }
-      markSetupDirty();
-      renderSetupPreview();
+      const next = latestSetupSnapshot.presets.find(preset => preset.id === button.dataset.presetId);
+      if (next) chooseStarter(next);
     });
   }
 }
@@ -1932,6 +2035,7 @@ async function refreshSetupSnapshot(successMessage = "Setup targets loaded.", di
     }
     latestSetupSnapshot = snapshot;
     applySetupDefaultsIfEmpty();
+    loadPersonalityForm(snapshot.formDefaults);
     setSetupResult(successMessage, "ok");
     queueSetupAutoPreview({ immediate: true });
   } catch (error) {
@@ -2359,10 +2463,12 @@ for (const field of [
   setupSeedHeartbeat,
 ]) {
   field?.addEventListener("input", () => {
+    suggestedFields.delete(field);
     markSetupDirty();
     renderSetupPreview();
   });
   field?.addEventListener("change", () => {
+    suggestedFields.delete(field);
     markSetupDirty();
     renderSetupPreview();
   });
