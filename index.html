@@ -313,6 +313,7 @@
         50% { transform: translateX(-50%) scale(1.018); }
       }
     </style>
+    <link rel="stylesheet" href="almanac/overlays.css">
   </head>
   <body>
     <div id="shell">
@@ -338,7 +339,7 @@
               class="dialog-form__input"
               type="text"
               maxlength="240"
-              placeholder="Ask what the pet is doing"
+              aria-label="Message your companion" placeholder="Ask what your companion is doing"
               autocomplete="off"
             />
             <button id="dialog-submit" class="dialog-form__button" type="submit">Talk</button>

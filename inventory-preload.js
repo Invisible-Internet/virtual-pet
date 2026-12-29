@@ -1,6 +1,19 @@
 const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("inventoryAPI", {
+  onOpen: callback => ipcRenderer.on("inventory:open", (_event, tab) => callback(tab)),
+  review: page => ipcRenderer.invoke("inventory:review", page),
+  today: () => ipcRenderer.invoke("inventory:today"),
+  history: () => ipcRenderer.invoke("pet:getDialogHistory").then(entries =>
+    entries.map(({ role, text, ts }) => ({ role, text, ts }))),
+  activity: stateId => {
+    if (["MusicChill", "WatchMode", "Reading", "MusicDance"].includes(stateId)) {
+      return ipcRenderer.invoke("pet:triggerBehaviorState", {
+        stateId, durationMs: 30000, onCompleteStateId: "Idle", reason: "companion_journal",
+      });
+    }
+    return Promise.resolve({ ok: false });
+  },
   getShellState: () => ipcRenderer.invoke("pet:getShellState"),
   getObservabilitySnapshot: () => ipcRenderer.invoke("pet:getObservabilitySnapshot"),
   getObservabilityDetail: (subjectId) =>

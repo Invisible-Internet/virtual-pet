@@ -1,0 +1,40 @@
+@import url("tokens.css");
+body{font-family:var(--type);font-weight:700;color:var(--ink);background:var(--paper);box-shadow:inset 0 0 0 5px var(--cover)}
+body h1,body h2,body strong,body b{color:var(--ink);font-family:var(--type);font-weight:950}
+body button,body select,#mood,#summary,#message,#journal,#study #memory,.moods button,.showcase button,#sample,#journal #allow,#journal #dismiss{
+  border:2px solid var(--line);background:var(--white);color:var(--ink);font-family:var(--type);font-weight:800
+}
+body button:enabled:hover{border-color:var(--focus);filter:none;background:#ffdf9b;color:var(--ink)}
+body button:disabled{opacity:.62;filter:none}
+body #talk,body #review,body #rest,#study #memory,#journal #dismiss{background:var(--deep);color:var(--white);border-color:var(--deep)}
+body p,body small,body footer,body header,body .muted,body .minor,body .facts,body .choices label,
+#study,#journal #policy,#hint,#timing,body time,.showcase,body .moods label{color:var(--sub);font-family:var(--type)}
+body section,body aside,body .row,#journal #recent p,#journal #kept p{background:#fae7d2;border-color:var(--line)}
+body #status,body #mic,body .good span,body #route,body .row strong,body #profile,body #import,body .entry b,body #mode.on{color:var(--deep)}
+body .track,body #gate{background:#e1c4aa}
+body .track i,body #fill,body .device .track i{background:var(--cover)}
+body .result,body .entry,#study{border-color:var(--line)}
+body .star,body h1 span,body #mode{color:#8c4e12}
+body #mode,body #mode.on{background:#fbe4b0;border-color:#dabc86}
+#journal #erase,body .bad span{color:var(--alert)}
+body .portrait,body canvas[aria-label="Prim's round display"]{box-shadow:0 0 0 5px var(--cover)}
+body .portrait canvas{box-shadow:none}
+body #journal{background:var(--paper);border:4px solid var(--cover)}
+#journal #review{margin-top:12px}
+body .events{scrollbar-color:var(--deep) var(--sand)}
+body[data-live=true] .portrait{box-shadow:0 0 0 6px #4a885e}
+body input{accent-color:var(--cover)}
+
+body .head,body #empty,body section+section h2{color:var(--sub)}
+body .yes,body strong.yes{color:var(--deep)}body .no,body strong.no{color:var(--alert)}
+
+.workspace .stage{background:none}
+.workspace .face{box-shadow:0 0 0 5px var(--cover)}
+.workspace label,.workspace output,.workspace .readings,body .tag,body footer span+span,#tabs button{color:var(--sub)}
+.workspace button,.workspace select,.workspace #mood{font-size:14px;border-width:1px}
+.workspace #gestures .presets button,.workspace #gestures .wait #reply{color:var(--ink);background:var(--white);border-color:var(--line)}
+.workspace button[aria-pressed=true],.workspace #gestures button[aria-pressed=true],.workspace #tabs button[aria-pressed=true]{color:var(--white);background:var(--deep)}
+.workspace aside,.workspace section{border-color:var(--line)}
+.workspace :focus-visible{outline-color:var(--focus)}
+
+body:has(.workspace){min-height:100vh}

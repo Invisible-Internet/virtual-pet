@@ -74,10 +74,10 @@
         top: var(--prop-visual-top);
         width: var(--prop-visual-width);
         height: var(--prop-visual-height);
-        background-image: url("assets/overlays/pool-ring-sheet.svg");
+        background-image: url("almanac/ring.svg");
         background-repeat: no-repeat;
-        background-position: 0 0;
-        background-size: 400% 100%;
+        background-position: center;
+        background-size: contain;
         filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.22));
         transform-origin: center bottom;
         animation: prop-float 2.6s ease-in-out infinite;
@@ -98,6 +98,7 @@
         }
       }
     </style>
+    <link rel="stylesheet" href="almanac/overlays.css">
   </head>
   <body>
     <main id="prop-root" class="prop-root" aria-label="Desktop prop">

@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 224">
+<g stroke="#f39c16" stroke-width="13" stroke-linecap="round"><path d="M180 38V9m-28 38-17-21m72 21 17-21"/></g>
+<path fill="#ffc933" stroke="#49112f" stroke-width="8" stroke-linejoin="round" d="M170 72q10-16 20 0l18 30 36 6q20 5 6 20l-26 26 5 37q2 20-16 11l-33-16-33 16q-18 9-16-11l5-37-26-26q-14-15 6-20l36-6Z"/>
+<g id="sprig" fill="#708a32"><path fill="none" stroke="#688232" stroke-width="6" stroke-linecap="round" d="M86 202Q39 174 42 121"/><ellipse cx="42" cy="106" rx="12" ry="21"/><ellipse cx="20" cy="141" rx="19" ry="11" transform="rotate(42 20 141)"/><ellipse cx="66" cy="151" rx="10" ry="20" transform="rotate(14 66 151)"/><ellipse cx="39" cy="185" rx="21" ry="11" transform="rotate(14 39 185)"/></g><use href="#sprig" transform="translate(360) scale(-1 1)"/></svg>

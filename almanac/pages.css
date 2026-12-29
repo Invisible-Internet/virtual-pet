@@ -1,0 +1,85 @@
+.front{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:2vh;min-width:0;min-height:0;padding:2vh 2vw}
+.front img{width:63%;max-height:23vh}
+.front h1{font-size:min(6.1vw,9.6vh);line-height:.96;letter-spacing:-.055em;margin:0}
+.front h2{font-size:min(2.36vw,4vh);transform:rotate(-2deg);margin:0}
+.front h1{position:relative}
+.front h1::before,.front h1::after{content:"✦";color:#efa11d;font-size:.53em;position:absolute;bottom:0}
+.front h1::before{left:.22em}.front h1::after{right:.22em}
+#observability-overview{display:flex;flex-wrap:wrap;gap:.45em;margin-bottom:1em}
+#observability-overview span{padding:4px 8px;background:#f6dec8;border-radius:12px}
+#diagnostics article{margin-bottom:.7em;padding:.6em;border-bottom:1px solid var(--line)}
+#diagnostics [role=button]:hover{background:#f3dcbc}
+#diagnostics [aria-pressed=true]{background:#d9e9df}
+#diagnostics .settings-detail-list{display:grid;gap:.25em}
+#observability-detail img{max-width:100%}
+#diagnostics .settings-card{display:block}
+.star{display:flex;align-items:center;gap:1vw;color:#ffc42d;font-size:2.7vw}
+.star svg{stroke:#481532;stroke-width:2.3}
+.star:before,.star:after{content:"";width:8vw;height:.45vw;background:#84405a;border-radius:8px}
+.front .primary{background:#ffd354;color:var(--ink);border:4px solid;border-radius:99px;min-height:0;padding:.39em 1.4em;font-size:min(2.55vw,4.5vh)}
+/* Only the illustrated reading vignette, excluding lettering and controls. */
+.reader{width:100%;aspect-ratio:635/460;background:url(../docs/plan/artifacts/companion-journal-bound-almanac-2026-12-29/bound-start-refined.png) 81.8% 44.8% / 249.6% auto no-repeat;mask-image:radial-gradient(ellipse 50% 70% at 50% 49%,black 91%,transparent 100%),linear-gradient(transparent 58%,black 70%,black 95%,transparent);mask-composite:add;margin:0 auto 1em}
+.front .reader{width:min(99%,56vh,36vw);margin:0;flex:none}
+.art{display:block;max-width:100%;width:100%;height:34vh;object-fit:contain;margin:0 auto 1em}
+.doll{position:relative}
+.doll .art{height:auto}
+.phones{display:none;position:absolute;left:25%;top:-1%;width:55%}
+.wearing .phones{display:block}
+.toys{display:grid;grid-template-columns:minmax(0,1fr)}
+.toys button{flex-direction:column}
+.toys img{width:min(78%,34vh);pointer-events:none}
+button[aria-pressed=true]:not(nav button):not(#settings),button.is-active{color:var(--ink);border-color:var(--accent);background:color-mix(in srgb,var(--strong,var(--cover)) 20%,#fff9ef)}
+button[aria-pressed=true]:not(nav button):not(#settings):after,button.is-active:after{content:"✓";border-radius:50%;background:var(--accent);color:white;align-self:center;width:1.35em;flex:none;height:1.35em;line-height:1.35;text-align:center}
+.scroll button:not(.actions button,.preview-tab-strip button,.setup-inline button){width:100%;margin:0 0 .6em}
+.scroll>button,.scroll>div>button{min-height:2.9em}
+.scroll h3,.scroll h4{margin-top:.65em}
+.setup-card-button,.settings-card,.setup-field,.setup-card,.settings-detail-row,.setup-form-grid{display:flex;flex-direction:column;align-items:stretch;gap:.36em;text-align:left}
+.setup-field,.setup-card-button,.settings-card{margin-bottom:.7em}
+.setup-field input:not([type=checkbox]),textarea,select,input[type=search]{width:100%;padding:.48em .68em}
+.setup-field input[type=file]{display:none}
+.setup-field textarea{min-height:5em;resize:vertical}
+.setup-inline>*{flex:1 auto}
+.setup-label,.settings-detail-label,.setup-card-title,summary,strong{font-weight:950}
+.setup-checkbox{display:flex;align-items:center}
+input{accent-color:var(--accent)}
+input[type=checkbox]{width:20px;height:20px}
+input[type=search],.actions,details{margin-bottom:.9em}
+.setup-card-button{position:relative;padding-right:2.2em}
+.setup-card-button.is-active:after,.toys button:after{position:absolute;right:.5em;top:.55em}
+.toys button{position:relative}
+.setup-card-button strong{font-size:1.15em}
+.setup-card-button-copy{line-height:1.3}
+.setup-card-button-copy:last-of-type,.section-header h2,#form-2 .section-header,#shell-settings-editor>.setup-actions [data-shell-settings-action=save]{display:none}
+#shell-settings-editor .setup-field{border-bottom:1px solid var(--line);padding-bottom:.7em}
+.setup-slider-ticks,.settings-detail-row{display:flex;justify-content:space-between;font-size:.86em}
+.settings-detail-list,.detail-list,#setup-targets,.preview-code,.result-banner,#observability-overview{font-size:.88em}
+.details,pre{white-space:pre-wrap;word-break:break-word}
+.preview-code{font-family:var(--type)}
+.setup-target-grid,.setup-actions,.preview-tab-strip{margin-block:.7em}
+[role=button]{cursor:pointer}
+#status-line{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+[data-tone=warning],.error{color:var(--alert)}
+.endpaper{--accent:var(--deep);--strong:#399795}
+#world button{justify-content:space-between}
+#world span,#headphones-chip,#pool-ring-chip{font-size:.8em;font-weight:750}
+.routine{padding-left:1.45em}
+.routine li{padding:.46em;border-bottom:1px solid var(--line)}
+#drag-pool-ring{touch-action:none;cursor:grab}
+#drag-pool-ring.is-dragging{cursor:grabbing}
+@media(max-height:620px){.front .reader{width:54vh}.front{gap:1vh}.leaf{padding-block:10px}.leaf header{margin-bottom:4px;padding-bottom:6px}}
+
+.entry{display:flex;justify-content:flex-start;text-align:left;padding:.78em;gap:.8em}
+.entry span{flex:1;min-width:0;overflow-wrap:anywhere}
+.entry small{font-weight:700;margin-top:.3em}
+.entry .icon{background:#f6d7b9;padding:.35em;border-radius:.5em;width:2.5em;height:2.5em}
+#search-chat{margin-top:.35em}
+#setup-result{width:100%;max-height:8vh;overflow:auto;font-size:.8em}
+#setup-result[data-tone=ok]{color:var(--deep)}
+#setup-result[data-tone=warning]{border-left:3px solid var(--alert);padding-left:6px}
+#setup-result[data-tone=warning]::before{content:"! ";font-weight:1000}
+@media(max-width:990px){.leaf h1,.leaf h2{font-size:clamp(22px,3.2vw,32px)}}
+
+.setup-field .settings-detail-list{font-size:.74em;color:var(--sub);display:flex;gap:.6em;flex-wrap:wrap}
+
+#pool-ring-chip{color:var(--sub)}
+.left .scroll>label{display:block;text-align:left;font-weight:950}

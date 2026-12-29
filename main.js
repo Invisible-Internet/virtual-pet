@@ -231,12 +231,12 @@ const MOTION_VELOCITY_EPSILON = 0.5;
 const CHARACTER_ASSETS_ROOT = path.join(__dirname, "assets", "characters");
 const DEFAULT_CHARACTER_ID = "girl";
 const INVENTORY_WINDOW_SIZE = Object.freeze({
-  width: 520,
-  height: 560,
+  width: 1280,
+  height: 800,
 });
 const INVENTORY_WINDOW_MIN_SIZE = Object.freeze({
-  width: 460,
-  height: 420,
+  width: 760,
+  height: 540,
 });
 const PROP_WINDOW_SPECS = Object.freeze({
   poolRing: Object.freeze({
@@ -254,8 +254,6 @@ const PROP_WINDOW_SPECS = Object.freeze({
     }),
   }),
 });
-const TRAY_ICON_PNG_BASE64 =
-  "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAMcSURBVFhH7VdLaFNBFO3SnZ/3QguCqb6XWPzQotRmpmJDxQ9qRS1+KgWrYiutlhgQA35BURBFCoK6KIIKdSEGxCLSRd2ULupCRCy6iRt1IwR0Ia5GzsQX37t3krwEu/PAWbzMzDl35t75pK7uP2pEJCZbLKc96RHftM8/RTTaMS8Sk32WK8csV/y0XalKMGu58vj8aMcCqlEzIGi58qvBrAxF3nYTKQRO9UIDs7AdMc3Fq6AjZ+uXtzVS7YrAINuVOSZYE0UedUI9SkLPvIL5UtmtmncPFRnr6GF9WBBx0US9GJCzcsu+Zl9aDY1/VBffK8bhiU9qff8VNsbHXMXiROEYBqrFzZvV/tvjzNTEw4+m1ZLWLqYBWo68RT2LwOxN1Q6x9KsvzKgcMzM/jGnBFo5EWxuotwa2Gx0AHrw7wQzCcCD7jmlpOvIa9dawXPmCdhZHLgRET01+VsMvc8ysVNuWM3dMAcxSb135phPOv/SDzz+ohY1rNXtHJwNGpdqQCqoJsh2xyG1P0E7Iod8Ewp7JnhtPQrcZa8ERuwIB4AfaaV1vJiAE7h15pg3OvfkVug1ppNrYbcEADAWYPHGdmdTCbedHWQCWIy4FArCXiQO0Ey3AWomJUG3LFZlAADiraadV248xsVrYtOkQCwATDgSAw4F1cqWuYk8IlY6tRg38RP77Hk4FvutXJJkuij4QAGC6A5A/z7xhZVJF27rUwNO3zBjMzHxXLd0n9U5AQeI3HN9UE6ct9dZAYdDOiB6XD8TjnT3FrbZ6Z7/aevaeOvr4ta78DYNXlR0Xug2BIuDTU9/0HUI1bVfcp94aSIPpMEIOsZQIAqaekYlYAZhj9rg5qRZY9v2I24oOAFGQuG4hjJlhiTtTN/VKYPYIzDuG0V7KHG9G6hlAYRX4jQgiHTsuP2C59xM5Ny974SZkR7AJqFBTKvzEK2hjekQXKS4cfJuqPUC69coBnSsFUQ3ZyRcGhcMJz2suGJZ6EtXMnOJPTYxR4ZDMhsp5GGDrYP+WKtC/FHn976maZ3i1KLwdEink1WPhew5N5wq/AcDTFGocRNoxAAAAAElFTkSuQmCC";
 const ROAM_STEP_INTERVAL_MS = 16;
 const ROAM_INITIAL_DELAY_MIN_MS = 1200;
 const ROAM_INITIAL_DELAY_MAX_MS = 2400;
@@ -4328,8 +4326,7 @@ function initializeRuntimeSettings(reason = "startup") {
 }
 
 function createShellTrayIcon() {
-  return nativeImage
-    .createFromBuffer(Buffer.from(TRAY_ICON_PNG_BASE64, "base64"))
+  return nativeImage.createFromPath(path.join(__dirname, "almanac", "prim-happy.png"))
     .resize({ width: 16, height: 16, quality: "best" });
 }
 
@@ -4414,30 +4411,15 @@ function findPropWindowRecordByWebContentsId(webContentsId) {
 }
 
 function getDefaultInventoryWindowPosition() {
-  const margin = 28;
-  if (win && !win.isDestroyed()) {
-    const petWindowSize = getPetWindowSize();
-    const [petX, petY] = win.getPosition();
-    const display = getWindowDisplay(win, petWindowSize);
-    const area = getClampArea(display);
-    const preferredX = petX + petWindowSize.width + margin;
-    const preferredY = petY + margin;
-    return {
-      x: Math.max(
-        area.x + margin,
-        Math.min(preferredX, area.x + area.width - INVENTORY_WINDOW_SIZE.width - margin)
-      ),
-      y: Math.max(
-        area.y + margin,
-        Math.min(preferredY, area.y + area.height - INVENTORY_WINDOW_SIZE.height - margin)
-      ),
-    };
-  }
-
-  const area = getClampArea(screen.getPrimaryDisplay());
+  const display = win && !win.isDestroyed()
+    ? getWindowDisplay(win, getPetWindowSize()) : screen.getPrimaryDisplay();
+  const area = display.workArea;
+  const width = Math.min(area.width, INVENTORY_WINDOW_SIZE.width);
+  const height = Math.min(area.height, INVENTORY_WINDOW_SIZE.height);
   return {
-    x: area.x + Math.max(margin, Math.round(area.width * 0.16)),
-    y: area.y + Math.max(margin, Math.round(area.height * 0.12)),
+    x: area.x + Math.round((area.width - width) / 2),
+    y: area.y + Math.round((area.height - height) / 2),
+    width, height,
   };
 }
 
@@ -7140,10 +7122,7 @@ function createInventoryWindow() {
   const position = getDefaultInventoryWindowPosition();
 
   inventoryWin = new BrowserWindow({
-    x: position.x,
-    y: position.y,
-    width: INVENTORY_WINDOW_SIZE.width,
-    height: INVENTORY_WINDOW_SIZE.height,
+    ...position,
     show: false,
     frame: false,
     transparent: true,
@@ -7169,6 +7148,8 @@ function createInventoryWindow() {
     emitShellState(buildShellStateSnapshot());
   });
 
+  inventoryWin.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  inventoryWin.webContents.on("will-navigate", event => event.preventDefault());
   inventoryWin.loadFile("inventory.html");
   inventoryWin.webContents.once("did-finish-load", () => {
     emitShellState(buildShellStateSnapshot());
@@ -7181,7 +7162,9 @@ function createInventoryWindow() {
 
 function openInventoryWindow(targetTab = SHELL_WINDOW_TABS.inventory) {
   setInventoryWindowActiveTab(targetTab, false);
+  const alreadyOpen = inventoryWin && !inventoryWin.isDestroyed();
   const targetWindow = createInventoryWindow();
+  if (alreadyOpen) targetWindow.webContents.send("inventory:open", targetTab);
   if (!targetWindow) return null;
   if (!targetWindow.isVisible()) {
     targetWindow.show();
@@ -7532,7 +7515,7 @@ function refreshShellTrayMenu() {
 
   const menu = Menu.buildFromTemplate([
     {
-      label: "Inventory...",
+      label: "Companion Journal...",
       click: () => {
         void runShellAction(SHELL_ACTIONS.openInventory);
       },
@@ -7544,13 +7527,13 @@ function refreshShellTrayMenu() {
       },
     },
     {
-      label: "Setup...",
+      label: "Companion Profile...",
       click: () => {
         void runShellAction(SHELL_ACTIONS.openSetup);
       },
     },
     {
-      label: "Advanced Settings...",
+      label: "Settings...",
       click: () => {
         void runShellAction(SHELL_ACTIONS.openSettings);
       },
@@ -11678,6 +11661,22 @@ ipcMain.handle("pet:runShellAction", (_event, payload) => {
       ? payload.actionId.trim()
       : "";
   return runShellAction(actionId);
+});
+
+ipcMain.handle("inventory:review", (event, page) => {
+  if (event.sender !== inventoryWin?.webContents || event.senderFrame !== event.sender.mainFrame ||
+      !["Timeline", "Keepsakes", "Search"].includes(page)) return false;
+  return typeof embodiment !== "undefined" && Boolean(embodiment?.review?.(page));
+});
+
+ipcMain.handle("inventory:today", event => {
+  if (event.sender !== inventoryWin?.webContents) return null;
+  const plan = require("./config/core-day/full-day-skeleton-preview.json");
+  return {
+    state: latestStateSnapshot?.currentState || "Idle",
+    routines: plan.anchors.map(item => item.routineLabel),
+    linked: typeof embodiment !== "undefined" && Boolean(embodiment && !process.argv.includes("--prim-preview")),
+  };
 });
 
 ipcMain.handle("inventory:setActiveTab", (_event, payload) => {

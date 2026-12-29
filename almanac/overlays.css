@@ -1,0 +1,30 @@
+@import url("tokens.css");
+body{font-family:var(--type);color:var(--ink)}
+.dialog-hint,.dialog-panel,.dialog-bubble,.hud,.cancel-button,.return-button{
+  font-family:var(--type);color:var(--ink);background:var(--paper);
+  border:2px solid var(--deep);box-shadow:0 3px 0 var(--deep),0 5px 9px #36102733;
+  backdrop-filter:none;letter-spacing:normal;text-transform:none;font-weight:800
+}
+.dialog-panel{--dialog-shell-line:var(--line);--dialog-user:#d7efeb;--dialog-pet:#f8e0c8;--dialog-meta:var(--sub);--dialog-warning:var(--alert);border-width:3px}
+.dialog-panel__label,.dialog-panel__close,.dialog-form__button,.dialog-form__input,.dialog-history__empty,
+.dialog-history__meta,.dialog-bubble__meta,.dialog-bubble__thinking{font-family:var(--type);font-weight:800;text-transform:none;letter-spacing:0;color:var(--sub)}
+.dialog-panel__label,.dialog-history__text,.dialog-form__input,.dialog-bubble__text{color:var(--ink);font-size:14px;font-weight:750;overflow-wrap:anywhere}
+.dialog-panel__label{font-weight:1000}
+.dialog-form__input{background:var(--white);border:2px solid var(--line)}
+.dialog-form__input:focus{outline:2px solid var(--focus);box-shadow:none;border-color:var(--paper)}
+.dialog-form__input::placeholder{color:var(--sub)}
+.dialog-form__button,.dialog-panel__close,.cancel-button,.return-button{background:var(--deep);color:var(--white);font-size:13px;font-weight:900}
+.dialog-bubble::after{background:var(--paper);border:solid var(--deep);border-width:0 2px 2px 0;box-shadow:none}
+.dialog-bubble__tag,.dialog-history__pill{background:#ffffff85}
+.dialog-bubble__tag--warning,.hint[data-tone=warning]{color:var(--alert)}
+.eyebrow,.hint[data-tone=ok]{color:var(--deep)}
+.hud p,.hint{color:var(--sub)}
+.selection-box{border:3px solid #57e3d6;background:#1e8d8644;box-shadow:0 0 0 2px var(--deep),0 0 0 9999px #20152e33}
+.ghost-box{border-color:#ffd459}
+.return-button{padding:2px 9px;font-size:11px;border:1px solid var(--white);box-shadow:0 2px 4px #27143c66}
+@media(prefers-reduced-motion:reduce){.dialog-bubble.is-speaking{animation:none}.dialog-panel,.dialog-bubble{transition:none}}
+
+.dialog-bubble__meta{flex-wrap:wrap;gap:3px}
+.dialog-bubble__tag,.dialog-history__pill{overflow-wrap:anywhere;max-width:100%}
+.dialog-bubble__text{max-height:24vh;overflow:hidden}
+.dialog-bubble{box-sizing:border-box;width:min(302px,calc(100% - 18px))}

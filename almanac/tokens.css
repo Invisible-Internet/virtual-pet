@@ -1,0 +1,13 @@
+@font-face{font-family:Nunito;src:url(Nunito.ttf) format("truetype");font-weight:200 1000;font-display:swap}
+:root{
+  --paper:#fff4df;--sand:#e9d7b9;--cover:#287d79;--deep:#175c60;
+  --ink:#421737;--sub:#78506a;--line:#d4ad94;--focus:#177f89;--accent:#196b73;
+  --alert:#a3333d;--white:#fff9ed;--plum:#332034;
+  --type:Nunito,"Trebuchet MS",sans-serif;
+}
+::selection{background:#ace0db;color:var(--plum)}
+:focus-visible,input:focus,textarea:focus,select:focus{outline:3px solid var(--focus);outline-offset:2px}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track{background:var(--sand);border-radius:8px}
+::-webkit-scrollbar-thumb{background:var(--accent);border-radius:8px}
+[hidden]{display:none!important}

@@ -28,6 +28,10 @@ Allowed values:
 
 Historical v1 deliverables keep their original wording and remain archived history.
 
+## Companion Journal UI run, 2026-12-29
+
+Visible app/runtime change delivered. [Official art, inventory, evidence and owner trial](companion-journal-design-language.md#desktop-build-and-owner-trial). Gear 2, one fresh Astra reviewer, one correction for revalidation on reveal and disconnect closure, re-review passed. Clean staged game passed offline UI checks and 34/34 regressions. Local Prim integration stays separate. Mic gave GO for the desktop UI and Git delivery. UI run accepted, M2-R5 unchanged.
+
 ## Post-v1 Gate Model
 - `Spec Gate`
   - Gear Admission, Owner Value Contract, showcase/demo/failure scripts, edit surface, and acceptance bar are ready

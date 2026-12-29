@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Private journal</title>
+  <link rel="stylesheet" href="book.css">
+  <link rel="stylesheet" href="pages.css">
+</head>
+<body>
+  <main id="book" data-hue="3">
+    <div class="cover"></div>
+    <div class="spread">
+      <section class="leaf left">
+        <header><span>Private journal</span><h1>Timeline</h1></header>
+        <div class="scroll" tabindex="0" aria-label="Entries">
+          <div class="actions" id="filters"></div>
+          <form hidden><input type="search" aria-label="Search private history" autocomplete="off" maxlength="160" placeholder="Find a memory"><button>Search</button></form>
+          <p role="status">Open your conversations and kept notes on this screen. This window closes after two minutes of inactivity.</p>
+          <div id="entries"></div>
+        </div>
+        <footer><button id="older" hidden>Older entries</button><button id="read" class="primary">Show private entries</button></footer>
+      </section>
+      <section class="leaf right">
+        <header><span>Journal</span><h2>Kept with care</h2></header>
+        <div class="scroll" tabindex="0" id="detail" aria-label="Selected entry"><div class="reader"></div>Exchanges last up to 30 days. Kept notes stay until forgotten.</div>
+        <footer></footer>
+      </section>
+    </div>
+  </main>
+  <script src="book.js"></script>
+  <script src="review.js"></script>
+</body>
+</html>

@@ -788,6 +788,11 @@ function getDialogStateLabel(entry) {
   return entry.phase ? `${entry.currentState}/${entry.phase}` : entry.currentState;
 }
 
+function dialogFallbackLabel(mode) {
+  return mode === "offline_persona_dialog_degraded" ? "Basic offline reply" :
+    String(mode).replace(/_/g, " ");
+}
+
 function appendDialogPill(parent, text, className = "") {
   if (!parent || !text) return;
   const pill = document.createElement("span");
@@ -823,7 +828,7 @@ function renderDialogHistory() {
       appendDialogPill(meta, entry.source || "offline");
       appendDialogPill(meta, getDialogStateLabel(entry));
       if (entry.fallbackMode && entry.fallbackMode !== "none") {
-        appendDialogPill(meta, entry.fallbackMode, "dialog-history__pill--warning");
+        appendDialogPill(meta, dialogFallbackLabel(entry.fallbackMode), "dialog-history__pill--warning");
       }
     }
     item.appendChild(meta);
@@ -883,7 +888,7 @@ function renderDialogBubble(nowMs = Date.now()) {
   if (activeBubbleMessage?.fallbackMode && activeBubbleMessage.fallbackMode !== "none") {
     const fallbackTag = document.createElement("span");
     fallbackTag.className = "dialog-bubble__tag dialog-bubble__tag--warning";
-    fallbackTag.textContent = activeBubbleMessage.fallbackMode;
+    fallbackTag.textContent = dialogFallbackLabel(activeBubbleMessage.fallbackMode);
     dialogBubbleMeta.appendChild(fallbackTag);
   }
 
@@ -3420,13 +3425,13 @@ function drawDebugOverlay(w, h) {
     lines.push(`clamp area: ${d.clampAreaType ?? "n/a"} ${formatRect(d.clampArea)}`);
   }
 
-  ctx.font = "12px Consolas, monospace";
+  ctx.font = "700 12px Nunito, sans-serif";
   ctx.textBaseline = "top";
 
   const panelWidth = Math.min(w - 8, Math.max(...lines.map((line) => ctx.measureText(line).width)) + 12);
   const panelHeight = lines.length * 15 + 10;
 
-  ctx.fillStyle = "rgba(0, 0, 0, 0.62)";
+  ctx.fillStyle = "rgba(23, 92, 96, 0.96)";
   ctx.fillRect(4, 4, Math.max(0, panelWidth), Math.max(0, panelHeight));
 
   ctx.fillStyle = "rgba(245, 245, 245, 0.98)";
@@ -3756,12 +3761,13 @@ function drawBehaviorStateBadge(context) {
   const maxTextWidth = 244;
 
   context.save();
+  context.textBaseline = "top";
   const fittedLines = lines.map((line, index) => {
-    context.font = index === 0 ? "bold 12px Georgia" : "11px Georgia";
+    context.font = index === 0 ? "900 12px Nunito, sans-serif" : "700 11px Nunito, sans-serif";
     return fitBadgeText(context, line, maxTextWidth);
   });
   const measuredWidths = fittedLines.map((line, index) => {
-    context.font = index === 0 ? "bold 12px Georgia" : "11px Georgia";
+    context.font = index === 0 ? "900 12px Nunito, sans-serif" : "700 11px Nunito, sans-serif";
     return context.measureText(line).width;
   });
   const width = Math.min(260, Math.max(...measuredWidths) + 16);
@@ -3772,17 +3778,17 @@ function drawBehaviorStateBadge(context) {
   const y = Math.max(6, bounds.y - height - 8);
   drawRoundedRectPath(context, x, y, width, height, 10);
   context.fillStyle = snapshot.visualFallbackUsed
-    ? "rgba(140, 56, 24, 0.9)"
-    : "rgba(16, 24, 36, 0.78)";
+    ? "#a3333d"
+    : "#175c60";
   context.fill();
   fittedLines.forEach((line, index) => {
-    context.font = index === 0 ? "bold 12px Georgia" : "11px Georgia";
+    context.font = index === 0 ? "900 12px Nunito, sans-serif" : "700 11px Nunito, sans-serif";
     context.fillStyle =
       index === 0
         ? "rgba(249, 251, 255, 0.98)"
         : snapshot.visualFallbackUsed
           ? "rgba(255, 220, 176, 0.98)"
-          : "rgba(196, 219, 255, 0.98)";
+          : "#fff4df";
     context.fillText(line, x + 8, y + (index === 0 ? 5 : 19 + (index - 1) * 14));
   });
   context.restore();

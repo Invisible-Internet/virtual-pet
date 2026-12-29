@@ -1,5 +1,9 @@
 # STATUS.md — virtual-pet
 
+## Companion Journal UI (2026-12-29)
+
+**Visible app/runtime change delivered.** Mic approved the [matte bound almanac](docs/plan/companion-journal-design-language.md). The desktop tray opens four chapters and twelve live pages. The [owner trial and surface inventory](docs/plan/companion-journal-design-language.md#desktop-build-and-owner-trial) cover the book, overlays, preferences and separate local Prim integration. Staged desktop source passed the offline Electron run and 34/34 acceptance checks. Mic gave visual GO and approved delivery to main. The desktop UI run is accepted. Optional voice-host edits remain local. No M2-R5, release, device, grant or live profile activation.
+
 > Since `2026-08-25` (Mic's directive): AI session status updates go to THIS
 > file, not `AGENTS.md`. Do not write status updates to `AGENTS.md`.
 > `AGENTS.md` is static project/process authority and routes agents to the

@@ -52,19 +52,7 @@ const DEFAULT_SHELL_STATE = Object.freeze({
 
 const closeButton = document.getElementById("close-window");
 const refreshButton = document.getElementById("refresh-observability");
-const shellTitle = document.getElementById("shell-title");
-const shellSubtitle = document.getElementById("shell-subtitle");
-const trayBadge = document.getElementById("tray-badge");
-const roamBadge = document.getElementById("roam-badge");
 const statusLine = document.getElementById("status-line");
-const tabInventoryButton = document.getElementById("tab-inventory");
-const tabStatusButton = document.getElementById("tab-status");
-const tabSetupButton = document.getElementById("tab-setup");
-const tabSettingsButton = document.getElementById("tab-settings");
-const inventoryPanel = document.getElementById("tab-panel-inventory");
-const statusPanel = document.getElementById("tab-panel-status");
-const setupPanel = document.getElementById("tab-panel-setup");
-const settingsPanel = document.getElementById("tab-panel-settings");
 const overviewContainer = document.getElementById("observability-overview");
 const runtimeRowsContainer = document.getElementById("observability-runtime-rows");
 const configRowsContainer = document.getElementById("observability-config-rows");
@@ -851,7 +839,11 @@ function renderShellSettingsEditor() {
       '<h3>Loading Advanced Settings</h3><span class="setup-card-copy">Open Settings to load editable values.</span>';
     return;
   }
-  const fields = latestShellSettingsSnapshot.fields || [];
+  const fields = (latestShellSettingsSnapshot.fields || []).filter(field => {
+    const group = /^(openclaw|integrations|sensors)\./.test(field.key) ? "Connections" :
+      /^(paths|memory)\./.test(field.key) ? "Data" : "General";
+    return group === shellSettingsEditor.dataset.group;
+  });
   const fieldMarkup = fields
     .map((field) => {
       const draftValue = Object.prototype.hasOwnProperty.call(shellSettingsDraft, field.key)
@@ -982,7 +974,8 @@ function renderShellSettingsEditor() {
       : '<span class="setup-card-copy">No settings parse warnings.</span>';
 
   shellSettingsEditor.innerHTML = [
-    "<h3>Advanced Settings</h3>",
+    '<div class="setup-form-grid">' + fieldMarkup + "</div>",
+    "<details><summary>File and environment</summary>",
     '<span class="setup-card-copy">Save writes only bounded keys to your runtime override file.</span>',
     `<div class="settings-detail-list">${buildDetailRow(
       "Override File",
@@ -990,7 +983,7 @@ function renderShellSettingsEditor() {
     )}</div>`,
     "<h4>Environment Overrides</h4>",
     envOverrideMarkup,
-    `<div class="setup-form-grid">${fieldMarkup}</div>`,
+    "</details>",
     '<h4>Warnings</h4>',
     warningMarkup,
     `<div class="setup-actions">
@@ -1008,6 +1001,10 @@ function renderShellSettingsEditor() {
       }>Save Settings</button>
     </div>`,
   ].join("");
+  for (const field of shellSettingsEditor.querySelectorAll("[data-shell-setting-key]")) {
+    const label = field.closest(".setup-field").querySelector(".setup-label");
+    field.setAttribute("aria-label", label.textContent);
+  }
   refreshShellSettingsActionButtons();
 }
 
@@ -1240,77 +1237,9 @@ function setStatus(message, tone = "muted") {
 }
 
 function renderStatus() {
-  if (!statusLine) return;
-  let message = statusMessage;
-  let tone = statusTone;
-  if (!message) {
-    if (getActiveTab() === TAB_IDS.status) {
-      message = "Refresh re-reads bridge, memory, path, and canonical file health.";
-    } else if (getActiveTab() === TAB_IDS.setup) {
-      message = "Preview updates while you edit. Save Setup writes when preview is valid.";
-    } else if (getActiveTab() === TAB_IDS.settings) {
-      message = "Adjust values, then press Save Settings.";
-    } else if (latestShellState.roaming.mode === "zone" && !latestShellState.roaming.zoneRect) {
-      message = "Draw a roam zone to keep the pet moving inside a marquee area.";
-      tone = "warning";
-    } else if (latestShellState.tray.available) {
-      message = "Drag the pool ring icon out of this window to place it on the desktop.";
-    } else {
-      message = `Tray unavailable. Fallback hotkeys: ${latestShellState.devFallback.hotkeys.join(", ")}.`;
-      tone = "warning";
-    }
-  }
-  statusLine.textContent = message;
-  statusLine.dataset.tone = tone;
-}
-
-function renderHeader() {
-  const activeTab = getActiveTab();
-  if (shellTitle) {
-    shellTitle.textContent =
-      activeTab === TAB_IDS.status
-        ? "Status"
-        : activeTab === TAB_IDS.setup
-          ? "Setup"
-          : activeTab === TAB_IDS.settings
-            ? "Settings"
-            : "Inventory";
-  }
-  if (shellSubtitle) {
-    shellSubtitle.textContent =
-      activeTab === TAB_IDS.status
-        ? "Bridge, memory, canonical files, and runtime path visibility."
-        : activeTab === TAB_IDS.setup
-          ? "Fill in pet details and save setup files."
-          : activeTab === TAB_IDS.settings
-            ? "Bounded runtime controls with explicit save and provenance."
-          : "Wardrobe, roaming, and trusted prop controls.";
-  }
-  if (refreshButton) refreshButton.hidden = activeTab !== TAB_IDS.status;
-}
-
-function renderTabs() {
-  const activeTab = getActiveTab();
-  if (tabInventoryButton) {
-    tabInventoryButton.classList.toggle("is-active", activeTab === TAB_IDS.inventory);
-    tabInventoryButton.setAttribute("aria-pressed", String(activeTab === TAB_IDS.inventory));
-  }
-  if (tabStatusButton) {
-    tabStatusButton.classList.toggle("is-active", activeTab === TAB_IDS.status);
-    tabStatusButton.setAttribute("aria-pressed", String(activeTab === TAB_IDS.status));
-  }
-  if (tabSetupButton) {
-    tabSetupButton.classList.toggle("is-active", activeTab === TAB_IDS.setup);
-    tabSetupButton.setAttribute("aria-pressed", String(activeTab === TAB_IDS.setup));
-  }
-  if (tabSettingsButton) {
-    tabSettingsButton.classList.toggle("is-active", activeTab === TAB_IDS.settings);
-    tabSettingsButton.setAttribute("aria-pressed", String(activeTab === TAB_IDS.settings));
-  }
-  if (inventoryPanel) inventoryPanel.classList.toggle("is-active", activeTab === TAB_IDS.inventory);
-  if (statusPanel) statusPanel.classList.toggle("is-active", activeTab === TAB_IDS.status);
-  if (setupPanel) setupPanel.classList.toggle("is-active", activeTab === TAB_IDS.setup);
-  if (settingsPanel) settingsPanel.classList.toggle("is-active", activeTab === TAB_IDS.settings);
+  statusLine.textContent = statusMessage;
+  statusLine.dataset.tone = statusTone;
+  statusLine.title = statusMessage;
 }
 
 function buildDetailRow(label, value) {
@@ -1933,13 +1862,6 @@ function renderSetupPreview() {
 }
 
 function render() {
-  renderHeader();
-  renderTabs();
-  if (roamBadge) roamBadge.textContent = latestShellState.roaming.mode === "zone" ? `Roam: Zone (${getRoamZoneLabel()})` : "Roam: Desktop";
-  if (trayBadge) {
-    trayBadge.textContent = latestShellState.tray.available ? "Tray Ready" : "Fallback Mode";
-    trayBadge.dataset.tone = latestShellState.tray.available ? "ok" : "warning";
-  }
   if (roamDesktopButton) roamDesktopButton.classList.toggle("is-active", latestShellState.roaming.mode === "desktop");
   if (roamDesktopChip) roamDesktopChip.textContent = latestShellState.roaming.mode === "desktop" ? "Active" : "Idle";
   if (roamZoneButton) roamZoneButton.classList.toggle("is-active", latestShellState.roaming.mode === "zone");
@@ -1958,9 +1880,12 @@ function render() {
   renderObservabilityDetail();
   renderSetupTargets();
   renderSetupPresets();
-  renderShellSettingsEditor();
+  if (!shellSettingsEditor.contains(document.activeElement) || shellSettingsLoading || shellSettingsSaving) {
+    renderShellSettingsEditor();
+  }
   renderSetupPreview();
   renderHoverHint();
+  document.dispatchEvent(new Event("shell-render"));
 }
 
 async function refreshObservability(successMessage = "Status refreshed.") {
@@ -2300,11 +2225,19 @@ async function beginPoolRingPlacement(event) {
   const element = event.currentTarget;
   if (!element) return;
   element.setPointerCapture?.(event.pointerId);
+  let released = false;
+  const release = (e) => { if (e.pointerId === event.pointerId) released = true; };
+  element.addEventListener("pointerup", release);
+  element.addEventListener("pointercancel", release);
   try {
     const result = await window.inventoryAPI.beginPropPlacement("poolRing");
     if (!result?.ok) {
       if (element.hasPointerCapture?.(event.pointerId)) element.releasePointerCapture(event.pointerId);
       setStatus(result?.error || "Pool ring placement could not start.", "warning");
+      return;
+    }
+    if (released) {
+      await window.inventoryAPI.endPropPlacement("poolRing", false);
       return;
     }
     activePlacement = { propId: "poolRing", pointerId: event.pointerId, element };
@@ -2314,6 +2247,9 @@ async function beginPoolRingPlacement(event) {
   } catch (error) {
     if (element.hasPointerCapture?.(event.pointerId)) element.releasePointerCapture(event.pointerId);
     setStatus(error?.message || "Pool ring placement could not start.", "warning");
+  } finally {
+    element.removeEventListener("pointerup", release);
+    element.removeEventListener("pointercancel", release);
   }
 }
 
@@ -2329,7 +2265,7 @@ function syncShellState(payload) {
   }
   if (
     getActiveTab() === TAB_IDS.settings &&
-    (previousTab !== TAB_IDS.settings || !latestShellSettingsSnapshot)
+    !latestShellSettingsSnapshot && !shellSettingsLoading
   ) {
     void refreshShellSettingsSnapshot("Advanced settings loaded.");
   }
@@ -2361,18 +2297,6 @@ closeButton?.addEventListener("click", async () => {
 });
 refreshButton?.addEventListener("click", () => {
   void refreshObservability("Status refreshed.");
-});
-tabInventoryButton?.addEventListener("click", () => {
-  void switchTab(TAB_IDS.inventory);
-});
-tabStatusButton?.addEventListener("click", () => {
-  void switchTab(TAB_IDS.status);
-});
-tabSetupButton?.addEventListener("click", () => {
-  void switchTab(TAB_IDS.setup);
-});
-tabSettingsButton?.addEventListener("click", () => {
-  void switchTab(TAB_IDS.settings);
 });
 headphonesToggle?.addEventListener("click", () => {
   void runShellAction(SHELL_ACTIONS.toggleHeadphones, latestShellState.wardrobe.hasHeadphones ? "Headphones removed from the pet." : "Headphones equipped on the pet.", "Headphones toggle failed.");
@@ -2602,10 +2526,12 @@ shellSettingsEditor?.addEventListener("click", (event) => {
     return;
   }
   if (action === "reload") {
+    if (shellSettingsDirty && !window.confirm("Discard unsaved settings and reload?")) return;
     void refreshShellSettingsSnapshot("Advanced settings loaded.");
     return;
   }
   if (action === "reset") {
+    if (!window.confirm("Discard unsaved settings?")) return;
     syncShellSettingsDraftFromSnapshot();
     renderShellSettingsEditor();
     setStatus("Advanced settings changes reset.", "muted");
@@ -2617,7 +2543,7 @@ shellSettingsEditor?.addEventListener("click", (event) => {
 });
 
 window.addEventListener("keydown", (event) => {
-  if (event.key !== "Escape") return;
+  if (event.defaultPrevented || event.key !== "Escape") return;
   event.preventDefault();
   if (activePlacement) {
     void finishPlacement(false);
@@ -2630,4 +2556,4 @@ window.addEventListener("beforeunload", () => {
   stopPlacementPump();
 });
 
-void initialize();
+// The book initializes after mounting the persistent controls.
