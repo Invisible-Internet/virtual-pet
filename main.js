@@ -9784,7 +9784,8 @@ function buildOfflineDialogFallback(promptText, fallbackMode) {
     (preferReading
       ? buildBridgeFallbackText("state_description", "what-are-you-reading")
       : buildBridgeFallbackText("state_description", "what-are-you-doing"));
-  const personaSnapshot = getCurrentPersonaSnapshotForOffline();
+  // A second embodiment may have corrected an authored favorite since setup.
+  const { personaSnapshot } = refreshPersonaSnapshotCache();
   const personaFallback = buildPersonaAwareOfflineFallbackResponse({
     promptText,
     ts: Date.now(),
@@ -11652,11 +11653,13 @@ ipcMain.handle("pet:previewSetupBootstrap", (_event, payload) => {
 ipcMain.handle("pet:applySetupBootstrap", async (_event, payload) => {
   const result = await applySetupBootstrap({
     input: payload?.input,
+    requireRevision: true,
     settingsSummary: buildRuntimeSettingsSummary(),
     resolvedPaths: runtimeSettingsResolvedPaths,
     runtimeProfileAuthority,
     ts: Date.now(),
   });
+  if (result.ok) refreshPersonaSnapshotCache();
   return result;
 });
 

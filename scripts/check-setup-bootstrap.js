@@ -312,6 +312,81 @@ async function run() {
     "snapshot should recover pet gender from saved pronouns"
   );
 
+  const options = { resolvedPaths: { localRoot }, requireRevision: true };
+  const current = () => buildSetupBootstrapSnapshot(options);
+  const input = { ...current().formDefaults, setupRevision: current().setupRevision, petNickname: "Mo" };
+  const save = patch => applySetupBootstrap({ ...options, input: { ...input, ...patch } });
+  const identity = path.join(localRoot, "IDENTITY.md");
+  const readAll = () => fs.readdirSync(localRoot).sort()
+    .map(name => name + fs.readFileSync(path.join(localRoot, name), "utf8")).join("\n");
+  const before = readAll();
+  assertEqual((await save({ setupRevision: undefined })).error, "setup_changed", "editor requires its read revision");
+  assertEqual((await save({ petName: "Nori\n- Name: Other" })).error, "setup_invalid_text", "no field injection");
+  assertEqual((await save({ extraInterestPairs: [{ question: "Your favourite colour?", answer: "red" }] })).error,
+    "setup_duplicate_fact", "favorite cannot have a second source");
+  assertEqual((await save({ extraInterestPairs: [{ question: "Kite?" }] })).error, "setup_incomplete_fact", "no silent loss");
+  const disguised = MANAGED_BLOCK_START.replace("<!-- ", "<!--  ");
+  assertEqual((await save({ extraInterestPairs: [{ question: "Kite?", answer: disguised }] })).error,
+    "setup_invalid_text", "whitespace normalization must not introduce a marker");
+  assertEqual(readAll(), before, "invalid answers should not change the pet");
+  const lock = path.join(localRoot, ".prim-turn.lock");
+  fs.writeFileSync(lock, "", { flag: "wx" });
+  assertEqual((await save({})).error, "setup_busy", "device write must exclude form save");
+  fs.unlinkSync(lock);
+  const rename = fs.renameSync;
+  let refused = false;
+  try {
+    fs.renameSync = (from, to) => {
+      if (!refused && to === identity) {
+        refused = true;
+        throw Error("fixture_interruption");
+      }
+      return rename(from, to);
+    };
+    await save({ personaPresetId: "gentle_companion" });
+    throw Error("expected failure at identity publish");
+  } catch (err) {
+    assertEqual(err.message, "fixture_interruption", "expected simulated publish failure");
+  } finally {
+    fs.renameSync = rename;
+  }
+  assertEqual(readAll(), before, "rollback should preserve all original bytes and remove stages");
+  const starterNote = "One line.\nA second thought.\n\nAnother paragraph.";
+  assert((await save({ starterNote })).ok, "retry should succeed after rollback");
+  assertEqual(current().formDefaults.starterNote, starterNote, "recover the entire multiline setup note");
+  assert((await save({ ...current().formDefaults, setupRevision: current().setupRevision, petHobby: "stargazing" })).ok,
+    "unrelated edit should succeed");
+  assertEqual(current().formDefaults.starterNote, starterNote, "unrelated edit lost a note");
+  assertEqual(current().formDefaults.petNickname, "Mo", "nickname roundtrip");
+  fs.appendFileSync(identity, "\n    handwritten note\n");
+  const edited = readAll();
+  assertEqual((await save({})).error, "setup_changed", "stale save must not erase a change");
+  assertEqual(readAll(), edited, "stale edit changed files");
+  assert((await save({ setupRevision: current().setupRevision })).ok, "reload should permit retry");
+  assert(fs.readFileSync(identity, "utf8").endsWith("\n    handwritten note\n"), "keep external indentation");
+  fs.appendFileSync(identity, MANAGED_BLOCK_START);
+  assertEqual((await save({})).error, "setup_unsafe", "refuse damaged managed block");
+
+  if (process.argv.includes("--links")) {
+    const { buildPersonaSnapshot } = require("../persona-snapshot");
+    const { buildOfflineRecallResult } = require("../offline-recall");
+    const external = path.join(tempRoot, "other-pet");
+    const linked = path.join(tempRoot, "linked-pet");
+    const alias = path.join(tempRoot, "aliased-pet");
+    fs.mkdirSync(external);
+    fs.mkdirSync(linked);
+    fs.writeFileSync(path.join(external, "IDENTITY.md"), "- Name: OutsideSentinel\n- Favorite color: OutsideSentinel\n");
+    fs.symlinkSync(external, alias, "junction");
+    fs.linkSync(path.join(external, "IDENTITY.md"), path.join(linked, "IDENTITY.md"));
+    for (const workspaceRoot of [alias, linked]) {
+      assert(!JSON.stringify(buildPersonaSnapshot({ workspaceRoot })).includes("OutsideSentinel"), "persona alias read");
+      const answer = buildOfflineRecallResult({ workspaceRoot, promptText: "What is your name?" });
+      assert(answer && !JSON.stringify(answer).includes("OutsideSentinel"), "offline alias read");
+      assert(!buildSetupBootstrapSnapshot({ resolvedPaths: { localRoot: workspaceRoot } }).setupRevision, "alias editable");
+    }
+    fs.unlinkSync(alias);
+    console.log("[setup-bootstrap] external junction and hard-link reads refused");
+  }
   fs.rmSync(tempRoot, { recursive: true, force: true });
   console.log("[setup-bootstrap] checks passed");
 }

@@ -2,7 +2,7 @@
 
 const fs = require("fs");
 const path = require("path");
-const { MANAGED_BLOCK_START, MANAGED_BLOCK_END } = require("./setup-bootstrap");
+const { MANAGED_BLOCK_START, MANAGED_BLOCK_END, readProfileText } = require("./setup-bootstrap");
 
 const OFFLINE_RECALL_TYPES = Object.freeze({
   identityName: "identity_name",
@@ -82,8 +82,7 @@ function detectOfflineRecallIntent(promptText) {
 
 function readTextIfReadable(filePath) {
   try {
-    fs.accessSync(filePath, fs.constants.R_OK);
-    return fs.readFileSync(filePath, "utf8");
+    return readProfileText(filePath);
   } catch {
     return "";
   }
@@ -402,6 +401,7 @@ function readRecentObservationsFromMarkdown(memoryDir, limit = MAX_RUNTIME_OBSER
   if (!root) return [];
   let fileNames = [];
   try {
+    if (path.relative(root, fs.realpathSync.native(root))) return [];
     fileNames = fs
       .readdirSync(root, { withFileTypes: true })
       .filter((entry) => entry?.isFile?.() && entry.name.toLowerCase().endsWith(".md"))

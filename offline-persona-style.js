@@ -7,7 +7,7 @@ const MAX_REPLY_LENGTH = 220;
 const MAX_SENTENCES = 2;
 const MAX_FOLLOW_UP_QUESTIONS = 1;
 const MAX_TONE_KEYWORDS = 6;
-const MAX_CUSTOM_FACTS_FOR_LOOKUP = 48;
+const MAX_CUSTOM_FACTS_FOR_LOOKUP = 96;
 
 const PERSONA_STATES = Object.freeze({ ready: "ready", degraded: "degraded" });
 
@@ -223,7 +223,7 @@ function readSnapshotFieldList(snapshot, key, maxItems = MAX_TONE_KEYWORDS) {
     const normalized = toOptionalString(entry, "").toLowerCase();
     if (!normalized || seen.has(normalized)) continue;
     seen.add(normalized);
-    deduped.push(normalized);
+    deduped.push(key === "extra_offline_facts" ? entry.trim() : normalized);
     if (deduped.length >= maxItems) break;
   }
   return deduped;
@@ -377,9 +377,11 @@ function resolveFixedFactLookup(snapshot, promptText) {
 function resolveCustomFactLookup(snapshot, promptText) {
   const normalizedPrompt = normalizeMatchingText(promptText);
   if (!normalizedPrompt) return null;
-  for (const entry of parseCustomFactEntries(snapshot)) {
+  const entries = parseCustomFactEntries(snapshot);
+  const exact = entries.find(entry => entry.question === normalizedPrompt);
+  for (const entry of exact ? [exact] : entries) {
     if (!entry.question) continue;
-    if (normalizedPrompt.includes(entry.question) || entry.question.includes(normalizedPrompt)) {
+    if (normalizedPrompt.includes(entry.question)) {
       return {
         fieldKey: "extra_offline_facts",
         factLabel: entry.rawQuestion,
@@ -682,7 +684,7 @@ function buildPersonaAwareOfflineFallbackResponse(options = {}) {
   const personaFact = resolvePersonaFactLookup(snapshot, normalizedPrompt);
   const rawIntent = classifyOfflinePersonaIntent(normalizedPrompt);
   let intent = normalizeIntentForFallback(rawIntent);
-  if (rawIntent === PERSONA_INTENTS.personaFact && personaFact?.hasValue) {
+  if (personaFact?.hasValue && (rawIntent === PERSONA_INTENTS.personaFact || personaFact.fieldKey === "extra_offline_facts")) {
     intent = PERSONA_INTENTS.personaFact;
   } else if (rawIntent === PERSONA_INTENTS.personaFact && !personaFact?.hasValue) {
     intent = PERSONA_INTENTS.unknown;
@@ -741,7 +743,11 @@ function buildPersonaAwareOfflineFallbackResponse(options = {}) {
     coreText = `${coreText} I am using neutral offline tone while persona context recovers (${reasonLabel}).`;
   }
 
-  const bounded = enforceReplyBounds({ openerToken, coreText, optionalFollowUp, closerToken });
+  // An authored question may end in '?'. Counting that question as a
+  // sentence in a template could truncate the actual answer.
+  const bounded = personaFact?.fieldKey === "extra_offline_facts"
+    ? { text: personaFact.factValue, openerToken: "", optionalFollowUp: "", closerToken: "" }
+    : enforceReplyBounds({ openerToken, coreText, optionalFollowUp, closerToken });
   const evidenceTags = ["persona.tone", "offline.reply", `persona.intent.${intent}`];
   if (intent === PERSONA_INTENTS.personaFact && personaFact?.fieldKey) {
     evidenceTags.push(`persona.fact.${personaFact.fieldKey}`);

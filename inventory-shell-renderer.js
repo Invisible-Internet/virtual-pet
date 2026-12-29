@@ -81,6 +81,7 @@ const poolRingChip = document.getElementById("pool-ring-chip");
 const poolRingRemoveButton = document.getElementById("remove-pool-ring");
 const setupTargets = document.getElementById("setup-targets");
 const setupPresets = document.getElementById("setup-presets");
+const setupPetNickname = document.getElementById("setup-pet-nickname");
 const setupPetName = document.getElementById("setup-pet-name");
 const setupBirthday = document.getElementById("setup-birthday");
 const setupCompanionName = document.getElementById("setup-companion-name");
@@ -112,6 +113,13 @@ const shellSettingsEditor = document.getElementById("shell-settings-editor");
 const hoverHintText = document.getElementById("hover-hint-text");
 
 const SETUP_ERROR_MESSAGES = Object.freeze({
+  setup_changed: "Another window changed this pet. Copy edits you want to keep, then choose Reload Saved Setup.",
+  setup_busy: "This pet is saving a change. Try Save Setup again in a moment.",
+  setup_unsafe: "Check the local Setup files before saving.",
+  setup_invalid_text: "Use one line per field except the setup note. Leave out Setup markers.",
+  setup_duplicate_fact: "Use one answer per question. Edit built-in favorites in Pet Profile.",
+  setup_fact_limit: "This profile supports up to 96 offline questions.",
+  setup_incomplete_fact: "Enter both a question and an answer, or remove the unfinished fact.",
   pet_name_required: "Please type a Pet Name.",
   birthday_required: "Please type a Pet Birthday.",
   companion_name_required: "Please type Your Name.",
@@ -150,7 +158,7 @@ const HOVER_HINTS_BY_ID = Object.freeze({
   "setup-avatar-browse": "Browse for a pet avatar image.",
   "setup-extra-facts-add": "Add another custom offline fact pair.",
   "setup-seed-heartbeat": "Create an empty HEARTBEAT file (advanced).",
-  "setup-reload-targets": "Reload target folders before generating and saving setup files.",
+  "setup-reload-targets": "Discard unsaved edits and load the latest saved pet details.",
   "setup-apply": "Save setup files to your local pet folder.",
 });
 const CHARACTER_SCALE_FIELD_KEY = "ui.characterScalePercent";
@@ -1155,11 +1163,11 @@ function isSubjectSelected(subjectId) {
 function getSetupFormInput() {
   const extraInterestPairs = normalizeSetupExtraInterestPairs(setupExtraInterestPairs, {
     keepEmpty: false,
-  }).filter(
-    (pair) => pair.question && pair.answer
-  );
+  });
   return {
     petName: setupPetName?.value || "",
+    petNickname: setupPetNickname?.value || "",
+    setupRevision: latestSetupSnapshot?.setupRevision,
     birthday: setupBirthday?.value || "",
     companionName: setupCompanionName?.value || "",
     companionTimezone: setupCompanionTimezone?.value || "",
@@ -1713,6 +1721,7 @@ function renderSetupTargets() {
 
 function applySetupDefaultsIfEmpty() {
   const defaults = latestSetupSnapshot?.formDefaults || {};
+  if (setupPetNickname && !setupPetNickname.value) setupPetNickname.value = defaults.petNickname || "";
   if (setupPetName && !setupPetName.value) setupPetName.value = defaults.petName || "";
   if (setupBirthday && !setupBirthday.value) setupBirthday.value = defaults.birthday || "";
   if (setupCompanionName && !setupCompanionName.value) setupCompanionName.value = defaults.companionName || "";
@@ -1781,6 +1790,8 @@ function renderSetupPresets() {
 }
 
 function renderSetupPreview() {
+  const panel = document.getElementById("tab-panel-setup");
+  if (panel) panel.inert = setupApplying;
   if (setupReloadTargetsButton) setupReloadTargetsButton.disabled = setupLoading || setupApplying;
   if (setupApplyButton) {
     setupApplyButton.disabled = setupLoading || setupApplying;
@@ -1905,12 +1916,21 @@ function stopStatusAutoRefresh() {
   statusAutoRefreshTimer = null;
 }
 
-async function refreshSetupSnapshot(successMessage = "Setup targets loaded.") {
+async function refreshSetupSnapshot(successMessage = "Setup targets loaded.", discard = false) {
   if (typeof window.inventoryAPI?.getSetupBootstrapSnapshot !== "function") return;
   setupLoading = true;
   render();
   try {
-    latestSetupSnapshot = await window.inventoryAPI.getSetupBootstrapSnapshot();
+    const snapshot = await window.inventoryAPI.getSetupBootstrapSnapshot();
+    if (discard) {
+      for (const field of document.querySelectorAll("input[id^='setup-'], select[id^='setup-'], textarea[id^='setup-']")) {
+        if (field.type === "checkbox") field.checked = false;
+        else field.value = "";
+      }
+      setupExtraInterestPairs = [];
+      setupPresets.innerHTML = "";
+    }
+    latestSetupSnapshot = snapshot;
     applySetupDefaultsIfEmpty();
     setSetupResult(successMessage, "ok");
     queueSetupAutoPreview({ immediate: true });
@@ -2080,7 +2100,7 @@ async function applySetup() {
   if (!latestSetupPreview || setupDirty || latestSetupPreview.ok === false) {
     const blockedMessage =
       latestSetupPreview?.ok === false
-        ? "Setup preview is blocked. Fix required fields before Save Setup."
+        ? latestSetupPreview.errors?.map(formatSetupError).join(" ") || "Setup preview is blocked."
         : "Setup preview failed. Fix errors and try Save Setup again.";
     setSetupResult(blockedMessage, "warning");
     setStatus(blockedMessage, "warning");
@@ -2103,7 +2123,7 @@ async function applySetup() {
     const successMessage = `Setup saved. Local files written: ${targetSummary || "none"}. OpenClaw stayed read-only.`;
     setSetupResult(successMessage, "ok");
     setStatus("Setup saved. Open Status and press Refresh to check file health.", "ok");
-    await refreshSetupSnapshot("Setup targets refreshed after save.");
+    await refreshSetupSnapshot("Setup targets refreshed after save.", true);
     await previewSetup({ auto: true });
     setSetupResult(successMessage, "ok");
   } catch (error) {
@@ -2200,7 +2220,7 @@ function syncShellState(payload) {
   if (getActiveTab() === TAB_IDS.status && (previousTab !== TAB_IDS.status || !latestObservabilitySnapshot)) {
     void refreshObservability("Status loaded.");
   }
-  if (getActiveTab() === TAB_IDS.setup && (previousTab !== TAB_IDS.setup || !latestSetupSnapshot)) {
+  if (getActiveTab() === TAB_IDS.setup && !latestSetupSnapshot && !setupLoading) {
     void refreshSetupSnapshot("Setup targets loaded.");
   }
   if (
@@ -2320,6 +2340,7 @@ observabilityDetailContainer?.addEventListener("click", (event) => {
 
 for (const field of [
   setupPetName,
+  setupPetNickname,
   setupBirthday,
   setupCompanionName,
   setupCompanionCallName,
@@ -2420,7 +2441,9 @@ setupExtraFactsList?.addEventListener("click", (event) => {
 });
 
 setupReloadTargetsButton?.addEventListener("click", () => {
-  void refreshSetupSnapshot("Setup targets refreshed.");
+  if (window.confirm("Discard unsaved Setup edits and reload this pet?")) {
+    void refreshSetupSnapshot("Saved setup loaded.", true);
+  }
 });
 setupApplyButton?.addEventListener("click", () => {
   void applySetup();

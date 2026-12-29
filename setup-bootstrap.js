@@ -1,6 +1,7 @@
 "use strict";
 
 const fs = require("fs");
+const crypto = require("node:crypto");
 const path = require("path");
 const { assertProfileTargetBeforeWrite } = require("./runtime-profile-policy");
 const {
@@ -39,9 +40,10 @@ const TARGET_STATES = Object.freeze({
 });
 const DEFAULT_PRESET_ID = DEFAULT_PERSONA_PROFILE_ID;
 const EXTRA_OFFLINE_FACTS_SECTION_TITLE = "Extra Offline Facts";
-const MAX_EXTRA_OFFLINE_FACTS_FOR_RUNTIME = 64;
+const MAX_EXTRA_OFFLINE_FACTS_FOR_RUNTIME = 96;
 const DEFAULT_FORM_VALUES = Object.freeze({
   petName: "",
+  petNickname: "",
   birthday: "",
   companionName: "",
   companionTimezone: "",
@@ -349,10 +351,28 @@ function pronounsFromPetGender(gender) {
   return PET_GENDER_PRONOUNS[gender] || "";
 }
 
+// Setup, offline identity recall and persona synthesis share this read guard.
+// Check parent aliases too, then verify the opened file before reading bytes.
+function readProfileText(filePath, encoding = "utf8") {
+  const stat = fs.lstatSync(filePath, { bigint: true });
+  if (!stat.isFile() || stat.nlink !== 1n || path.relative(filePath, fs.realpathSync.native(filePath))) {
+    throw Error("Unsafe profile file");
+  }
+  const fd = fs.openSync(filePath, "r");
+  try {
+    const opened = fs.fstatSync(fd, { bigint: true });
+    if (!opened.isFile() || opened.nlink !== 1n || opened.dev !== stat.dev || opened.ino !== stat.ino) {
+      throw Error("Profile file changed");
+    }
+    return fs.readFileSync(fd, encoding);
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
 function readFileIfReadable(filePath) {
   try {
-    fs.accessSync(filePath, fs.constants.R_OK);
-    return fs.readFileSync(filePath, "utf8");
+    return readProfileText(filePath);
   } catch {
     return "";
   }
@@ -462,6 +482,7 @@ function readSetupDefaultsFromWorkspace(localRoot) {
   const identityBody = extractManagedBlock(readFileIfReadable(path.join(root, "IDENTITY.md")));
   if (identityBody) {
     const identityMap = parseMarkdownKeyValueLines(identityBody);
+    defaults.petNickname = sanitizeRecoveredValue(identityMap.get("nickname"));
     defaults.petName = sanitizeRecoveredValue(identityMap.get("name"));
     defaults.personaPresetId = sanitizeRecoveredValue(identityMap.get("persona profile"));
     defaults.creatureLabel = sanitizeRecoveredValue(identityMap.get("creature"));
@@ -488,7 +509,7 @@ function readSetupDefaultsFromWorkspace(localRoot) {
 
   const memoryBody = extractManagedBlock(readFileIfReadable(path.join(root, "MEMORY.md")));
   if (memoryBody) {
-    const starterNoteMatch = memoryBody.match(/^\s*-\s*Initial setup note:\s*(.*)$/im);
+    const starterNoteMatch = memoryBody.match(/^\s*-\s*Initial setup note:[ \t]*([\s\S]*)$/im);
     defaults.starterNote = sanitizeRecoveredValue(starterNoteMatch?.[1] || "");
   }
 
@@ -530,6 +551,7 @@ function normalizeInput(rawInput = {}) {
     : rawPetPronouns;
   const extraInterestPairs = normalizeExtraInterestPairs(rawInput.extraInterestPairs);
   return {
+    petNickname: toOptionalString(rawInput.petNickname, ""),
     petName: toOptionalString(rawInput.petName, ""),
     birthday: toOptionalString(rawInput.birthday, ""),
     companionName,
@@ -645,9 +667,12 @@ function buildSetupBootstrapSnapshot({ settingsSummary = {}, resolvedPaths = {},
           reason: openClawInfo.reason,
         };
   const applyMode = local.state === TARGET_STATES.ready ? APPLY_MODES.localOnly : APPLY_MODES.blocked;
-  const recoveredDefaults = readSetupDefaultsFromWorkspace(local.root);
+  const revision = local.writable ? readSetupRevision(local.root) : null;
+  const recoveredDefaults = revision ? readSetupDefaultsFromWorkspace(local.root) : {};
+  if (revision && revision !== readSetupRevision(local.root)) throw Error("Setup changed during load");
   return {
     kind: "setupBootstrapSnapshot",
+    setupRevision: revision,
     ts,
     targets: { local, openClaw },
     applyMode,
@@ -754,6 +779,7 @@ function renderFiles(input) {
       fileId: "IDENTITY.md",
       body: [
         `- Name: ${normalized.petName || "{{pet_name}}"}`,
+        ...(normalized.petNickname ? [`- Nickname: ${normalized.petNickname}`] : []),
         `- Persona Profile: ${normalized.personaPresetId}`,
         `- Creature: ${normalized.creatureLabel}`,
         `- Pronouns: ${normalized.petPronouns || "{{pet_pronouns}}"}`,
@@ -843,6 +869,25 @@ function previewSetupBootstrap({ input = {}, settingsSummary = {}, resolvedPaths
   const snapshot = buildSetupBootstrapSnapshot({ settingsSummary, resolvedPaths, ts });
   const normalizedInput = normalizeInput(input);
   const errors = validateInput(normalizedInput);
+  const questions = new Set();
+  if (normalizedInput.extraInterestPairs.length > MAX_EXTRA_OFFLINE_FACTS_FOR_RUNTIME) errors.push("setup_fact_limit");
+  if (Object.entries(normalizedInput).some(([key, value]) => typeof value === "string" &&
+      ((key !== "starterNote" && /[\r\n]/.test(value)) || value.includes("<!-- virtual-pet:setup-bootstrap:")))) {
+    errors.push("setup_invalid_text");
+  }
+  for (const pair of Array.isArray(input.extraInterestPairs) ? input.extraInterestPairs : []) {
+    const q = sanitizeFactPairText(pair?.question).toLowerCase().replace(/[?!.,;:]/g, "")
+      .replace(/\bfavourite\b/g, "favorite").replace(/\bcolour\b/g, "color");
+    if (!q || !sanitizeFactPairText(pair?.answer)) errors.push("setup_incomplete_fact");
+    if (q.includes("=>") || [pair?.question, pair?.answer].some(v => sanitizeFactPairText(v).includes("<!-- virtual-pet:setup-bootstrap:"))) {
+      errors.push("setup_invalid_text");
+    }
+    if (questions.has(q) || /\b(?:favorite (?:color|movie|film|book|song)|your hobby)\b/.test(q) || q === "hobby") {
+      errors.push("setup_duplicate_fact");
+    }
+    questions.add(q);
+  }
+  if (snapshot.targets.local.writable && !snapshot.setupRevision) errors.push("setup_unsafe");
   const files = renderFiles(normalizedInput);
   return {
     ok: snapshot.applyMode !== APPLY_MODES.blocked && errors.length === 0,
@@ -870,36 +915,85 @@ function replaceOrAppendManagedBlock(existingContent, managedBlock) {
   const endIndex = existingContent.indexOf(MANAGED_BLOCK_END);
   if (startIndex >= 0 && endIndex >= startIndex) {
     const before = existingContent.slice(0, startIndex);
-    const after = existingContent.slice(endIndex + MANAGED_BLOCK_END.length).replace(/^\s*/, "\n");
+    const after = existingContent.slice(endIndex + MANAGED_BLOCK_END.length).replace(/^\r?\n/, "");
     return ensureTrailingNewline(`${before}${managedBlock}${after}`);
   }
   const trimmed = existingContent.replace(/\s+$/, "");
   return ensureTrailingNewline(trimmed.length > 0 ? `${trimmed}\n\n${managedBlock}` : managedBlock);
 }
 
-async function writeManagedFile(root, file, runtimeProfileAuthority = null) {
-  const filePath = path.join(root, file.fileId);
-  assertProfileTargetBeforeWrite(runtimeProfileAuthority, filePath, "setup_write");
-  let nextContent = "";
-  let operation = "create";
+// Bind the editor to all authored files, including external notes. Never hash
+// or read through an alias. Recheck after acquiring the device writer's lock.
+function readSetupRevision(root) {
   try {
-    const existing = await fs.promises.readFile(filePath, "utf8");
-    operation =
-      existing.includes(MANAGED_BLOCK_START) && existing.includes(MANAGED_BLOCK_END)
-        ? "replace"
-        : "append";
-    nextContent = replaceOrAppendManagedBlock(existing, file.managedBlock);
-  } catch (error) {
-    if (!error || error.code !== "ENOENT") throw error;
-    nextContent = ensureTrailingNewline(`${FILE_HEADINGS[file.fileId]}\n\n${file.managedBlock}`);
+    if (fs.lstatSync(root).isSymbolicLink() || path.relative(root, fs.realpathSync.native(root))) return null;
+    const hash = crypto.createHash("sha256").update(path.resolve(root));
+    for (const id of [...SETUP_BOOTSTRAP_FILE_IDS, "HEARTBEAT.md"]) {
+      const location = path.join(root, id);
+      const stat = fs.lstatSync(location, { throwIfNoEntry: false });
+      if (!stat) continue;
+      if (!stat.isFile() || stat.nlink !== 1 || stat.size > 262144) return null;
+      const raw = readProfileText(location, null);
+      const text = raw.toString("utf8");
+      if (!Buffer.from(text).equals(raw)) return null;
+      const starts = text.split(MANAGED_BLOCK_START).length - 1;
+      const ends = text.split(MANAGED_BLOCK_END).length - 1;
+      if (starts !== ends || starts > 1 || (starts && text.indexOf(MANAGED_BLOCK_END) < text.indexOf(MANAGED_BLOCK_START))) return null;
+      hash.update(id).update(String(raw.length)).update(":").update(raw);
+    }
+    return hash.digest("hex");
+  } catch {
+    return null;
   }
-  await fs.promises.mkdir(path.dirname(filePath), { recursive: true });
-  await fs.promises.writeFile(filePath, nextContent, "utf8");
-  return {
-    fileId: file.fileId,
-    targetPath: filePath,
-    operation,
-  };
+}
+
+function saveSetupFiles(root, files, authority, expected) {
+  const target = name => assertProfileTargetBeforeWrite(authority, path.join(root, name), "setup_write");
+  const lock = target(".prim-turn.lock");
+  let fd;
+  try {
+    fd = fs.openSync(lock, "wx");
+  } catch (err) {
+    if (err.code === "EEXIST") return { ok: false, error: "setup_busy" };
+    throw err;
+  }
+  const staged = [];
+  const published = [];
+  try {
+    const revision = readSetupRevision(root);
+    if (!revision) return { ok: false, error: "setup_unsafe" };
+    if (expected !== undefined && expected !== revision) return { ok: false, error: "setup_changed" };
+    for (const file of files) {
+      const { fileId, managedBlock, previewMarkdown } = file;
+      const targetPath = target(fileId);
+      const before = fs.existsSync(targetPath) ? readProfileText(targetPath) : null;
+      const operation = before === null ? "create" : before.includes(MANAGED_BLOCK_START) ? "replace" : "append";
+      const next = before === null ? previewMarkdown : replaceOrAppendManagedBlock(before, managedBlock);
+      if (Buffer.byteLength(next) > 262144) return { ok: false, error: "setup_unsafe" };
+      const tmp = target("." + crypto.randomUUID() + ".setup");
+      fs.writeFileSync(tmp, next, { flag: "wx", mode: 0o600, flush: true });
+      staged.push({ fileId, targetPath, operation, before, tmp });
+    }
+    if (readSetupRevision(root) !== revision) return { ok: false, error: "setup_changed" };
+    for (const row of staged) {
+      fs.renameSync(row.tmp, row.targetPath);
+      published.push(row);
+    }
+    return { ok: true, writes: staged.map(({ fileId, targetPath, operation }) => ({ fileId, targetPath, operation })) };
+  } catch (error) {
+    for (const row of published.reverse()) {
+      if (row.before === null) fs.unlinkSync(row.targetPath);
+      else {
+        fs.writeFileSync(row.tmp, row.before, { flag: "wx", mode: 0o600, flush: true });
+        fs.renameSync(row.tmp, row.targetPath);
+      }
+    }
+    throw error;
+  } finally {
+    fs.closeSync(fd);
+    fs.unlinkSync(lock);
+    for (const row of staged) if (fs.existsSync(row.tmp)) fs.unlinkSync(row.tmp);
+  }
 }
 
 async function applySetupBootstrap({
@@ -907,8 +1001,11 @@ async function applySetupBootstrap({
   settingsSummary = {},
   resolvedPaths = {},
   runtimeProfileAuthority = null,
+  requireRevision = false,
   ts = Date.now(),
 } = {}) {
+  const root = resolvedPaths?.localRoot || settingsSummary?.paths?.localWorkspaceRoot;
+  if (root) assertProfileTargetBeforeWrite(runtimeProfileAuthority, root, "setup_root");
   const preview = previewSetupBootstrap({ input, settingsSummary, resolvedPaths, ts });
   if (!preview.ok) {
     return {
@@ -919,11 +1016,10 @@ async function applySetupBootstrap({
   }
   const targetResults = [];
   for (const target of getActiveTargets(preview)) {
-    const writes = [];
-    for (const file of preview.files) {
-      // eslint-disable-next-line no-await-in-loop
-      writes.push(await writeManagedFile(target.root, file, runtimeProfileAuthority));
-    }
+    const saved = saveSetupFiles(target.root, preview.files, runtimeProfileAuthority,
+      requireRevision || input.setupRevision !== undefined ? input.setupRevision || null : undefined);
+    if (!saved.ok) return saved;
+    const { writes } = saved;
     targetResults.push({
       targetId: target.targetId,
       root: target.root,
@@ -955,6 +1051,8 @@ module.exports = {
   SETUP_BOOTSTRAP_FILE_IDS,
   TARGET_STATES,
   MAX_EXTRA_OFFLINE_FACTS_FOR_RUNTIME,
+  readSetupRevision,
+  readProfileText,
   buildSetupBootstrapSnapshot,
   previewSetupBootstrap,
   applySetupBootstrap,

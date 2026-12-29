@@ -3,7 +3,7 @@
 const fs = require("fs");
 const path = require("path");
 const { buildRecentHighlights } = require("./offline-recall");
-const { MANAGED_BLOCK_START, MANAGED_BLOCK_END } = require("./setup-bootstrap");
+const { MANAGED_BLOCK_START, MANAGED_BLOCK_END, readProfileText } = require("./setup-bootstrap");
 
 const PERSONA_SNAPSHOT_SCHEMA_VERSION = "vp-persona-snapshot-v1";
 const PERSONA_EXPORT_SCHEMA_VERSION = "vp-persona-export-v1";
@@ -29,6 +29,7 @@ const MAX_SUMMARY_LENGTH = 220;
 const MAX_EXPORT_BYTES = 4096;
 const EXPORT_FACT_PRIORITY = Object.freeze([
   "pet_name",
+  "pet_nickname",
   "persona_profile_id",
   "pet_creature",
   "pet_pronouns",
@@ -123,13 +124,12 @@ function inspectFile(root, fileId) {
   }
 
   try {
-    fs.accessSync(targetPath, fs.constants.R_OK);
     return {
       fileId,
       path: targetPath,
       present: true,
       readable: true,
-      text: fs.readFileSync(targetPath, "utf8"),
+      text: readProfileText(targetPath),
       status: "ready",
     };
   } catch {
@@ -278,6 +278,11 @@ function deriveCoreFields({ identityText, userText, styleText }) {
     sourceKind: "canonical_field",
     fileId: "IDENTITY.md",
     field: "Name",
+  });
+  addField(fields, "pet_nickname", identityMap.get("nickname"), {
+    sourceKind: "canonical_field",
+    fileId: "IDENTITY.md",
+    field: "Nickname",
   });
   addField(fields, "persona_profile_id", identityMap.get("persona profile"), {
     sourceKind: "canonical_field",
